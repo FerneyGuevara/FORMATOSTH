@@ -1009,6 +1009,19 @@
         .dtools button:hover{background:var(--soft)}
         .dtools button.ex{background:var(--pri);color:#fff}
     </style>
+    <style id="themeBase">
+        .thp{margin-top:10px;padding:10px;border:1px solid #3a4a7a;border-radius:10px}
+        .thp .tht{font-size:12px;font-weight:700;color:#f5b82e;margin-bottom:4px}
+        .thp .thn{font-size:11px;color:#8fa3d9;margin:0 0 8px}
+        .thp .thg{font-size:11px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:#8fa3d9;margin:12px 0 5px;padding-top:8px;border-top:1px solid #2a3a66}
+        .thp .thr{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:11px}
+        .thp .thr span{flex:1;min-width:0;line-height:1.25}
+        .thp .thr code{font-size:10px;opacity:.7;font-family:ui-monospace,Consolas,monospace}
+        aside .thp input[type=color]{width:34px;height:24px;min-width:34px;padding:0;margin:0;border:1px solid #5b6ea6;border-radius:5px;background:none;cursor:pointer}
+        .thp .thp-pre{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:2px}
+        .thp .mini{padding:2px 7px}
+    </style>
+    <style id="themeStyle"></style>
 </head>
 
 <body>
@@ -1265,6 +1278,92 @@
  <p style="font-size:11px;color:#8fa3d9;margin:8px 0 0">Se aplican a los ${nF} formatos y ${nM} modelos al imprimir. En el cuadro de impresión deje Márgenes en «Predeterminado». Hoja carta vertical.</p></div>`
         }
         document.addEventListener('input', e => { const t = e.target; if (!t.dataset || t.dataset.mg === undefined) return; const m = mg(); m[t.dataset.mg] = mgNum(t.value, MG0[t.dataset.mg]); S.margins = m; save(); applyMargins() });
+        /* ===== Colores personalizables (panel izquierdo → botón «🎨 Colores») ===== */
+        const TH_G = [
+            ['Panel izquierdo', [
+                ['navBg', 'Fondo del panel', '#0e1a36'],
+                ['navTitle', 'Título del panel', '#ffffff'],
+                ['navTx', 'Texto del panel y de la lista', '#dbe4ff'],
+                ['navH', 'Títulos de categorías', '#38bdf8'],
+                ['navBtnBg', 'Fondo de botones y campos', '#16254a'],
+                ['navBtnTx', 'Texto de botones y campos', '#e6ecff'],
+                ['navBd', 'Borde de botones y campos', '#2f4175'],
+                ['navAct', 'Formato activo / botón Imprimir', '#2b4acb'],
+                ['navAcc', 'Botón «Personalizar» activo', '#f5b82e']
+            ]],
+            ['Fondos', [
+                ['pageBg', 'Fondo de la página', '#e9edf3'],
+                ['sheetBg', 'Fondo de la hoja del formato', '#ffffff'],
+                ['fieldBg', 'Fondo de los campos de entrada', '#ffffff'],
+                ['soft', 'Fondo de encabezados de tabla', '#eef2ff']
+            ]],
+            ['Textos', [
+                ['pri', 'Títulos y color principal', '#2b4acb'],
+                ['ink', 'Texto general', '#0f172a'],
+                ['mut', 'Texto secundario (subtítulos, notas)', '#64748b'],
+                ['lbl', 'Etiquetas de los campos', '#475569'],
+                ['thTx', 'Texto de encabezados de tabla', '#2b4acb']
+            ]],
+            ['Bordes y líneas', [
+                ['ln', 'Bordes del encabezado y tablas', '#dbe1ea'],
+                ['fieldBd', 'Borde de los campos de entrada', '#dbe1ea'],
+                ['secLine', 'Línea lateral de los títulos de sección', '#2b4acb'],
+                ['sigLn', 'Línea de firma y recuadros punteados', '#94a3b8']
+            ]],
+            ['Barra de avance', [
+                ['bar', 'Barra (relleno)', '#0f9d6b'],
+                ['barBg', 'Barra (fondo)', '#e2e8f0']
+            ]]
+        ];
+        const TH0 = {}; TH_G.forEach(g => g[1].forEach(r => TH0[r[0]] = r[2]));
+        const TH_PRE = [
+            ['Predeterminado', {}],
+            ['Verde', { navBg: '#0b3d2e', navBtnBg: '#12523f', navBd: '#1f7a5c', navAct: '#2f9e44', pri: '#2f7d32', thTx: '#2f7d32', secLine: '#2f9e44', soft: '#e8f5e9', ln: '#cfe3d4', fieldBd: '#cfe3d4', pageBg: '#eaf2ec', navH: '#7fe3a8', bar: '#2f9e44' }],
+            ['Vino', { navBg: '#3a0f1e', navBtnBg: '#531729', navBd: '#7a2540', navAct: '#a3264f', pri: '#9b1c47', thTx: '#9b1c47', secLine: '#9b1c47', soft: '#fbeaf0', ln: '#ead3db', fieldBd: '#ead3db', pageBg: '#f4ecef', navH: '#f4a6c0' }],
+            ['Oscuro', { navBg: '#05080f', navBtnBg: '#0d1424', navBd: '#26324d', pageBg: '#0b1220', sheetBg: '#111a2e', fieldBg: '#16213a', soft: '#1e2a4a', pri: '#7aa2ff', thTx: '#9db7ff', secLine: '#7aa2ff', ink: '#e5e7eb', mut: '#94a3b8', lbl: '#cbd5e1', ln: '#334155', fieldBd: '#334155', sigLn: '#64748b', barBg: '#334155' }]
+        ];
+        let colorOpen = false;
+        const thv = () => Object.assign({}, TH0, S.theme || {});
+        function setTh(o) { const n = {}; Object.keys(o).forEach(k => { if (k in TH0 && /^#[0-9a-f]{6}$/i.test(o[k]) && o[k].toLowerCase() != TH0[k]) n[k] = o[k].toLowerCase() }); S.theme = n; save(); render() }
+        function applyTheme() {
+            const st = $('themeStyle'); if (!st) return;
+            const t = thv(), c = k => String(t[k]).toLowerCase() != TH0[k], v = k => t[k];
+            const A = [], P = [], V = [];
+            const FLD = '.sheet :is(input:not([type=radio],[type=checkbox]),select,textarea)';
+            ['pri', 'ink', 'mut', 'ln', 'soft'].forEach(k => c(k) && V.push(`--${k}:${v(k)}`));
+            if (c('navBg')) V.push(`--nav:${v('navBg')}`);
+            if (V.length) A.push(`:root{${V.join(';')}}`);
+            if (c('navTitle')) A.push(`aside h1{color:${v('navTitle')}}`);
+            if (c('navTx')) A.push(`aside,.nav button:not(.on){color:${v('navTx')}}`);
+            if (c('navH')) A.push(`.nav h4{color:${v('navH')}}aside summary{color:${v('navH')} !important}`);
+            if (c('navBtnBg')) A.push(`.btn:not(.p):not(.on),aside input,aside select{background:${v('navBtnBg')}}`);
+            if (c('navBtnTx')) A.push(`.btn:not(.p):not(.on),aside input,aside select{color:${v('navBtnTx')}}`);
+            if (c('navBd')) A.push(`.btn:not(.p):not(.on),aside input,aside select{border-color:${v('navBd')}}`);
+            if (c('navAct')) A.push(`.nav button.on,.btn.p{background:${v('navAct')};border-color:${v('navAct')}}`);
+            if (c('navAcc')) A.push(`.btn.on{background:${v('navAcc')};border-color:${v('navAcc')}}`);
+            if (c('pageBg')) A.push(`@media screen{body{background:${v('pageBg')}}}`);
+            if (c('sheetBg')) { A.push(`.sheet,.sh-info,.dtools button:not(.ex){background:${v('sheetBg')}}`); P.push(`html,body,.sh-info{background:${v('sheetBg')} !important}`) }
+            if (c('fieldBg')) { A.push(`${FLD}{background:${v('fieldBg')} !important}`) }
+            if (c('lbl')) A.push(`.fd>label{color:${v('lbl')} !important}`);
+            if (c('thTx')) A.push(`th{color:${v('thTx')} !important}`);
+            if (c('ln')) P.push(`th,td{border-color:${v('ln')} !important}`);
+            if (c('fieldBd')) { A.push(`${FLD}:not(:focus){border-color:${v('fieldBd')}}`); P.push(`${FLD}{border-color:${v('fieldBd')} !important}`) }
+            if (c('secLine')) A.push(`.sec h3{border-left-color:${v('secLine')} !important}`);
+            if (c('sigLn')) A.push(`.sig-info{border-top-color:${v('sigLn')} !important}.logo-upload,.sig-upload{border-color:${v('sigLn')}}`);
+            if (c('bar')) A.push(`.bar i{background:${v('bar')} !important}`);
+            if (c('barBg')) A.push(`.bar{background:${v('barBg')} !important}`);
+            st.textContent = A.join('\n') + (P.length ? `\n@media print{${P.join('')}}` : '')
+        }
+        function themePanel() {
+            const t = thv();
+            return `<div class="thp">
+ <div class="tht">🎨 Colores</div>
+ <p class="thn">Los cambios se aplican al instante, se guardan en este navegador y se incluyen en «Exportar». Las exportaciones a Word y Excel conservan su propio estilo.</p>
+ <div class="thp-pre">${TH_PRE.map(([n, o]) => btn(n, () => setTh(o))).join('')}</div>
+ ${TH_G.map(([g, rows]) => `<div class="thg">${g}</div>` + rows.map(([k, l]) => `<div class="thr"><span>${l}</span><code>${t[k]}</code><input type="color" value="${t[k]}" data-th="${k}" title="${l}">${btn('↺', () => { const o = Object.assign({}, S.theme || {}); delete o[k]; setTh(o) })}</div>`).join('')).join('')}
+ <div style="margin-top:10px">${btn('Restablecer colores', () => setTh({}), 'btn')}</div></div>`
+        }
+        document.addEventListener('input', e => { const t = e.target; if (!t.dataset || t.dataset.th === undefined || !/^#[0-9a-f]{6}$/i.test(t.value)) return; S.theme = Object.assign({}, S.theme || {}, { [t.dataset.th]: t.value.toLowerCase() }); save(); applyTheme(); const code = t.parentNode.querySelector('code'); if (code) code.textContent = t.value.toLowerCase() });
         /* ===== Modelos de codificación: Caja de Calidad y control de cambios ===== */
         const MODELO_EJEMPLO = [
   {
@@ -1858,11 +1957,12 @@ function aWordTodos() { try { bajar(paqueteDOCX(S.forms), 'Talento_Humano_Todos_
  ${[['nombre', 'Nombre completo'], ['cc', 'Cédula'], ['cargo', 'Cargo'], ['area', 'Área'], ['jefe', 'Jefe inmediato']].map(([k, l]) => `<label>${l}${inp('tx', sh, k, { b: k, side: 1 })}</label>`).join('')}
  <label>Fecha de ingreso${inp('dt', sh, 'ingreso', { b: 'ingreso' })}</label></details>
  <div class="nav">${[...new Set(S.forms.map(f => f.cat))].map(c => `<h4>${esc(c)}</h4>` + S.forms.map((f, n) => f.cat == c ? btn(`<small>${esc(M() ? codeShow(f) : f.code.replace('FR-', ''))}</small>${esc(f.short)}`, () => { cur = n; render() }, n == cur ? 'on' : '') : '').join('')).join('')}</div>
- <div class="tools">${btn(edit ? 'Listo' : 'Personalizar', () => { edit = !edit; render() }, 'btn ' + (edit ? 'on' : ''))}${btn('Imprimir', () => print(), 'btn p')}
+ <div class="tools">${btn(edit ? 'Listo' : 'Personalizar', () => { edit = !edit; render() }, 'btn ' + (edit ? 'on' : ''))}${btn(colorOpen ? 'Cerrar colores' : '🎨 Colores', () => { colorOpen = !colorOpen; render() }, 'btn ' + (colorOpen ? 'on' : ''))}${btn('Imprimir', () => print(), 'btn p')}
  ${btn('Imprimir todo', () => { document.body.classList.add('pall'); print() }, 'btn')}${btn('📊 Exportar todo a Excel', aXLSXTodos, 'btn')}${btn('📝 Exportar todo a Word', aWordTodos, 'btn')}${btn('Limpiar formato', clr, 'btn')}${btn('Exportar', exp, 'btn')}${btn('Importar', () => $('imp').click(), 'btn')}${btn('Restablecer', () => { if (confirm('Se borrarán todos los cambios y datos.')) { S = init(); save(); render() } }, 'btn')}</div>
- ${edit ? '<p style="font-size:12px;color:#f5b82e">Modo personalizar: renombre títulos y etiquetas, cambie opciones, agregue o quite campos y filas.</p>' + mgPanel() + modelPanel() : ''}`;
+ ${edit ? '<p style="font-size:12px;color:#f5b82e">Modo personalizar: renombre títulos y etiquetas, cambie opciones, agregue o quite campos y filas.</p>' + mgPanel() + modelPanel() : ''}
+ ${colorOpen ? themePanel() : ''}`;
             $('main').innerHTML = S.forms.map((f, n) => { f.pag = f.pag || '1 de 1'; const isMD = f.code && f.code.startsWith('TH-MD'); const mm = M(), hdr = (isMD && !(mm && mm.incluirModelos)) ? `<header class="sh sh-md">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2><p>${ed(f, 'sub')}</p></div></header>` : `<header class="sh">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2><p>${ed(f, 'sub')}</p></div>${infoHTML(f)}</header>`; return `<section class="sheet${n == cur ? ' on' : ''}">${dtools(f, n)}${hdr}${f.secs.map(sec).join('')}${ccBlock(f, 'antes')}${renderSigs(f.sig)}${ccBlock(f, 'despues')}</section>` }).join('');
-            calc(); flt(); fit(); applyMargins(); applyModelStyle()
+            calc(); flt(); fit(); applyMargins(); applyModelStyle(); applyTheme()
         }
         function exp() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' })); a.download = 'formatos_talento_humano.json'; a.click() }
         document.addEventListener('input', e => {

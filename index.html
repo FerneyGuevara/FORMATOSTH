@@ -173,7 +173,7 @@
 
         .sh-info {
             font-size: 11px;
-            background: #f6f8fb
+            background: #fff
         }
 
         .lg {
@@ -684,7 +684,7 @@
 
             .sh-info {
                 font-size: 11px !important;
-                background: #f6f8fb !important;
+                background: #fff !important;
             }
 
             .lg {
@@ -1001,6 +1001,14 @@
             }
         }
     </style>
+    <style id="pageMargins"></style>
+    <style id="modelStyle"></style>
+    <style id="dtoolsStyle">
+        .dtools{display:flex;flex-wrap:wrap;gap:8px;margin:-10px 0 14px}
+        .dtools button{border:1px solid var(--pri);background:#fff;color:var(--pri);border-radius:6px;padding:6px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+        .dtools button:hover{background:var(--soft)}
+        .dtools button.ex{background:var(--pri);color:#fff}
+    </style>
 </head>
 
 <body>
@@ -1009,6 +1017,7 @@
         <main id="main"></main>
     </div>
     <input type="file" id="imp" accept=".json" hidden>
+    <input type="file" id="impM" accept=".json,application/json" hidden>
     <script>
         const K = 'th-kit-v4', mig = s => {
             const n = init().forms, L = { kit21: 21, kit22: 22, kit32: 32 };
@@ -1179,7 +1188,7 @@
         const $ = i => document.getElementById(i), save = () => { try { localStorage.setItem(K, JSON.stringify(S)) } catch (e) { } };
         const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
         const ref = (o, k) => R.push([o, k]) - 1, btn = (l, f, c = 'mini') => `<button class="${c}" data-act="${A.push(f) - 1}">${l}</button>`;
-        const ed = (o, k, f) => edit || f ? `<span class="${edit ? 'edt' : ''}" contenteditable="plaintext-only" data-e="${ref(o, k)}">${esc(o[k])}</span>` : esc(o[k]);
+        const ed = (o, k, f) => edit || f ? `<span class="${edit ? 'edt' : ''}" contenteditable="plaintext-only" data-e="${ref(o, k)}">${esc(cv(o[k]))}</span>` : esc(cv(o[k]));
         function inp(t, o, k, x = {}) {
             const i = ref(o, k), v = o[k] ?? '', a = `data-i="${i}"${x.b ? ` data-b="${x.b}"` : ''}`;
             if (t == 'ta') return `<textarea class="ag" ${a} placeholder="${esc(x.ph)}">${esc(v)}</textarea>`;
@@ -1240,6 +1249,607 @@
         }
         const au = e => { e.style.height = 'auto'; if (e.scrollHeight) e.style.height = (e.scrollHeight + e.offsetHeight - e.clientHeight) + 'px' };
         const fit = () => document.querySelectorAll('textarea.au, textarea.ag').forEach(au);
+        /* ===== Márgenes de impresión (aplican a todos los formatos y modelos) ===== */
+        const MG0 = { t: 10, r: 12, b: 10, l: 12 }, MGK = { t: 'Superior', r: 'Derecho', b: 'Inferior', l: 'Izquierdo' };
+        const mgNum = (v, d) => { v = parseFloat(String(v).replace(',', '.')); return isNaN(v) ? d : Math.min(40, Math.max(0, Math.round(v * 10) / 10)) };
+        const mg = () => { const m = S.margins || {}; return { t: mgNum(m.t, MG0.t), r: mgNum(m.r, MG0.r), b: mgNum(m.b, MG0.b), l: mgNum(m.l, MG0.l) } };
+        function applyMargins() { const m = mg(), st = $('pageMargins'); if (st) st.textContent = `@media print{@page{size:letter portrait;margin:${m.t}mm ${m.r}mm ${m.b}mm ${m.l}mm}}` }
+        function setMg(o) { S.margins = Object.assign({}, MG0, o); save(); applyMargins(); render() }
+        function mgPanel() {
+            const m = mg(), nF = S.forms.filter(f => !f.code.startsWith('TH-MD')).length, nM = S.forms.length - nF;
+            const pre = [['Predeterminado', MG0], ['Estrecho', { t: 6, r: 6, b: 6, l: 6 }], ['Moderado', { t: 15, r: 15, b: 15, l: 15 }], ['Normal (25 mm)', { t: 25, r: 25, b: 25, l: 25 }]];
+            return `<div class="mgp" style="margin-top:10px;padding:10px;border:1px solid #3a4a7a;border-radius:10px">
+ <div style="font-size:12px;font-weight:700;color:#f5b82e;margin-bottom:6px">Márgenes de impresión (mm)</div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${Object.keys(MGK).map(k => `<label style="font-size:11px">${MGK[k]}<input type="number" min="0" max="40" step="0.5" inputmode="decimal" value="${m[k]}" data-mg="${k}"></label>`).join('')}</div>
+ <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">${pre.map(([n, o]) => btn(n, () => setMg(o))).join('')}</div>
+ <p style="font-size:11px;color:#8fa3d9;margin:8px 0 0">Se aplican a los ${nF} formatos y ${nM} modelos al imprimir. En el cuadro de impresión deje Márgenes en «Predeterminado». Hoja carta vertical.</p></div>`
+        }
+        document.addEventListener('input', e => { const t = e.target; if (!t.dataset || t.dataset.mg === undefined) return; const m = mg(); m[t.dataset.mg] = mgNum(t.value, MG0[t.dataset.mg]); S.margins = m; save(); applyMargins() });
+        /* ===== Modelos de codificación: Caja de Calidad y control de cambios ===== */
+        const MODELO_EJEMPLO = [
+  {
+    "nombre": "Estilo SENA · iniciales de 2 letras",
+    "descripcion": "Código EMPRESA-PROCESO-TIPO-CONSECUTIVO (ej. EM-RS-FR-001) con Caja de Calidad de tres secciones y control de cambios con elaboró, revisó y aprobó.",
+    "codigo": {
+      "plantilla": "{EMP}-{PROC}-{TIPO}-{NUM}",
+      "digitos": 3,
+      "longitudEmpresa": 2,
+      "procesoPorCategoria": {
+        "Atracción & Selección": "RS",
+        "Contratación & Onboarding": "TH",
+        "Desempeño & Desarrollo": "TH",
+        "Estrategia & Bienestar": "TH",
+        "Modelos de Documentos": "TH"
+      },
+      "tipos": {
+        "FR": "FR",
+        "MD": "MD"
+      }
+    },
+    "cajaCalidad": {
+      "columnas": [
+        "20%",
+        "1fr",
+        "24%"
+      ],
+      "mostrarEmpresa": true,
+      "info": {
+        "disposicion": "lista",
+        "campos": [
+          {
+            "id": "codigo",
+            "etiqueta": "Código"
+          },
+          {
+            "id": "version",
+            "etiqueta": "Versión"
+          },
+          {
+            "id": "fecha",
+            "etiqueta": "Fecha de emisión"
+          },
+          {
+            "id": "pagina",
+            "etiqueta": "Página"
+          }
+        ]
+      }
+    },
+    "controlCambios": {
+      "titulo": "Control de cambios",
+      "filas": 3,
+      "columnas": [
+        {
+          "id": "version",
+          "etiqueta": "Versión",
+          "ancho": "10%"
+        },
+        {
+          "id": "fecha",
+          "etiqueta": "Fecha",
+          "ancho": "14%"
+        },
+        {
+          "id": "descripcion",
+          "etiqueta": "Descripción del cambio"
+        },
+        {
+          "id": "elaboro",
+          "etiqueta": "Elaboró",
+          "ancho": "15%"
+        },
+        {
+          "id": "reviso",
+          "etiqueta": "Revisó",
+          "ancho": "15%"
+        },
+        {
+          "id": "aprobo",
+          "etiqueta": "Aprobó",
+          "ancho": "15%"
+        }
+      ]
+    }
+  },
+  {
+    "nombre": "Estilo ISO clásico · tipo-proceso-consecutivo",
+    "descripcion": "Código TIPO-PROCESO-CONSECUTIVO (ej. FR-TH-001), caja en cuadrícula sin nombre de empresa en el centro, y control de cambios al final con 4 filas.",
+    "codigo": {
+      "plantilla": "{TIPO}-{PROC}-{NUM}",
+      "digitos": 3,
+      "proceso": "TH"
+    },
+    "cajaCalidad": {
+      "columnas": [
+        "25%",
+        "1fr",
+        "25%"
+      ],
+      "mostrarEmpresa": false,
+      "info": {
+        "disposicion": "cuadricula",
+        "campos": [
+          {
+            "id": "codigo",
+            "etiqueta": "Código"
+          },
+          {
+            "id": "version",
+            "etiqueta": "Versión"
+          },
+          {
+            "id": "fecha",
+            "etiqueta": "Fecha de aprobación"
+          },
+          {
+            "id": "pagina",
+            "etiqueta": "",
+            "formato": "Pág. {V}"
+          }
+        ]
+      }
+    },
+    "controlCambios": {
+      "titulo": "Historial de cambios del documento",
+      "ubicacion": "despues-firmas",
+      "filas": 4,
+      "columnas": [
+        {
+          "id": "version",
+          "etiqueta": "Versión",
+          "ancho": "10%"
+        },
+        {
+          "id": "fecha",
+          "etiqueta": "Fecha",
+          "ancho": "14%"
+        },
+        {
+          "id": "descripcion",
+          "etiqueta": "Descripción del cambio"
+        },
+        {
+          "id": "responsable",
+          "etiqueta": "Responsable",
+          "ancho": "22%"
+        }
+      ]
+    },
+    "incluirModelos": true
+  },
+  {
+    "nombre": "Estilo con versión dentro del código",
+    "descripcion": "Código PROCESO-TIPO-CONSECUTIVO-Vxx (ej. TH-FR-001-V02); la caja no repite la versión y no se agrega control de cambios.",
+    "codigo": {
+      "plantilla": "{PROC}-{TIPO}-{NUM}-V{VER}",
+      "digitos": 3
+    },
+    "cajaCalidad": {
+      "info": {
+        "campos": [
+          "codigo",
+          {
+            "id": "fecha",
+            "etiqueta": "Fecha"
+          },
+          "pagina"
+        ]
+      }
+    },
+    "controlCambios": {
+      "mostrar": false
+    }
+  }
+];
+        const own = (o, k) => o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined;
+        const M = () => (Array.isArray(S.modelos) && S.modelos[S.modeloActivo]) || null;
+        const clearCodM = () => S.forms.forEach(f => { delete f.codM });
+        function iniEmpresa(m) {
+            const c = m.codigo || {};
+            if (c.empresaIniciales) return String(c.empresaIniciales);
+            const n = c.longitudEmpresa > 0 ? Math.min(6, c.longitudEmpresa | 0) : 2;
+            const w = String(S.empresa || '').replace(/[.,]/g, ' ').split(/\s+/).filter(x => x && !/^(S|A|SAS|SA|LTDA|LTD|E|U|ESP|CIA|Y|DE|LA|EL|DEL|LOS|LAS)$/i.test(x));
+            const r = w.length >= n ? w.slice(0, n).map(x => x[0]).join('') : (w[0] || '').slice(0, n);
+            return (r || 'EM').toUpperCase()
+        }
+        function codeOf(f) {
+            const m = M(); if (!m) return f.code;
+            const c = m.codigo || {}, p = /^([A-Za-z]+)-([A-Za-z]+)-(\d+)$/.exec(f.code || ''); if (!p) return f.code;
+            const proc = own(c.procesoPorCategoria, f.cat) || own(c.procesos, p[1]) || c.proceso || p[1], tipo = own(c.tipos, p[2]) || p[2];
+            const dig = c.digitos > 0 ? Math.min(6, c.digitos | 0) : p[3].length, num = String(parseInt(p[3], 10)).padStart(dig, '0');
+            const r = String(c.plantilla || '{PROC}-{TIPO}-{NUM}').replace(/\{EMP\}/g, iniEmpresa(m)).replace(/\{PROC\}/g, proc).replace(/\{TIPO\}/g, tipo).replace(/\{NUM\}/g, num).replace(/\{VER\}/g, String(S.ver || ''));
+            return c.mayusculas === false ? r : r.toUpperCase()
+        }
+        const codeShow = f => f.codM != null && f.codM !== '' ? f.codM : codeOf(f);
+        const codeEd = f => M() ? (edit ? `<span class="edt" contenteditable="plaintext-only" data-e="${ref(f, 'codM')}">${esc(codeShow(f))}</span>` : esc(codeShow(f))) : ed(f, 'code');
+        const cv = t => { if (typeof t != 'string' || !M() || t.indexOf('TH-') < 0) return t; return t.replace(/\bTH-(?:FR|MD)-\d+\b/g, x => { const g = S.forms.find(h => h.code == x); return g ? codeShow(g) : x }) };
+        const DL = { codigo: 'Código', version: 'Versión', fecha: 'Fecha de emisión', pagina: 'Página' };
+        function infoHTML(f) {
+            const m = M(), cc = m && m.cajaCalidad;
+            if (!cc) return `<div class="sh-info"><div class="ci"><b>Código:</b> ${codeEd(f)}</div><div class="ci"><b>Versión:</b> ${ed(S, 'ver')}</div><div class="ci"><b>Fecha de emisión:</b> ${ed(S, 'fecha')}</div><div class="ci"><b>Página:</b> ${ed(f, 'pag')}</div></div>`;
+            const inf = cc.info || {}, grid = inf.disposicion == 'cuadricula';
+            const R2 = { codigo: () => codeEd(f), version: () => ed(S, 'ver'), fecha: () => ed(S, 'fecha'), pagina: () => ed(f, 'pag') };
+            const items = (Array.isArray(inf.campos) && inf.campos.length ? inf.campos : Object.keys(DL)).map(x => typeof x == 'string' ? { id: x } : (x || {}));
+            const rows = items.map(x => {
+                let v;
+                if (x.valor != null) v = esc(cv(String(x.valor)));
+                else {
+                    const raw = own(R2, x.id); if (!raw) return '';
+                    const fm = String(x.formato || '{V}'), i = fm.indexOf('{V}');
+                    v = i < 0 ? raw() : esc(fm.slice(0, i)) + raw() + esc(fm.slice(i + 3))
+                }
+                const et = x.etiqueta != null ? String(x.etiqueta) : (own(DL, x.id) || '');
+                return `<div class="ci">${et ? `<b>${esc(et)}:</b> ` : ''}${v}</div>`
+            }).join('');
+            return `<div class="sh-info${grid ? ' gi' : ''}${inf.disposicion == 'filas' ? ' fl' : ''}">${rows}</div>`
+        }
+        /* Reducción del ancho de la Caja de Calidad: cajaCalidad.reducirAncho = "2cm" (total, repartido mitad a cada lado) */
+        const redMM = cc => { const m = /^\s*(\d+(?:[.,]\d+)?)\s*(cm|mm)\s*$/i.exec(String(cc && cc.reducirAncho || '')); if (!m) return 0; const v = parseFloat(m[1].replace(',', '.')) * (m[2].toLowerCase() == 'cm' ? 10 : 1); return Math.min(80, Math.max(0, v)) };
+        const mmDe = v => { const m = /^\s*(\d+(?:[.,]\d+)?)\s*(cm|mm)\s*$/i.exec(String(v ?? '')); return m ? parseFloat(m[1].replace(',', '.')) * (m[2].toLowerCase() == 'cm' ? 10 : 1) : 0 };
+        const hexC = (v, d) => /^#?[0-9a-fA-F]{6}$/.test(String(v || '')) ? String(v).replace('#', '').toUpperCase() : d;
+        const fontC = v => String(v || '').replace(/[^\w ,'\-]/g, '').slice(0, 60);
+        /* Opciones extra de la Caja de Calidad: alto, borde, centro{dividir,fuente,tamano,mayusculas,color,mostrarSubtitulo}, info{disposicion:'filas',fuente,tamano,color} */
+        const cajaOpc = cc => { const c = cc || {}, ce = c.centro || {}, inf = c.info || {}, sz = v => { v = parseFloat(v); return v > 0 ? Math.min(30, v) : 0 }; return { alto: Math.min(80, Math.max(0, mmDe(c.alto))), borde: hexC(c.borde, ''), dv: !!ce.dividir, ceF: fontC(ce.fuente), ceT: sz(ce.tamano), ceMay: !!ce.mayusculas, ceC: hexC(ce.color, ''), ceSub: ce.mostrarSubtitulo !== false, inF: fontC(inf.fuente), inT: sz(inf.tamano), inFil: inf.disposicion == 'filas', inC: hexC(inf.color, '') } };
+        function applyModelStyle() {
+
+            const st = $('modelStyle'); if (!st) return; const m = M(), cc = m && m.cajaCalidad; let css = '';
+            if (m) css += '.nav small{min-width:104px}';
+            if (cc) {
+                const ok = v => /^(\d+(\.\d+)?(%|fr|px|mm)|auto)$/.test(v), c = Array.isArray(cc.columnas) ? cc.columnas.map(v => String(v).trim()).filter(ok) : [];
+                if (c.length == 3) css += `.sh{grid-template-columns:${c.join(' ')} !important}.sh.sh-md{grid-template-columns:${c[0]} ${c[1]} !important}`;
+                if (redMM(cc)) css += `.sh{width:calc(100% - ${redMM(cc)}mm) !important;margin-left:auto !important;margin-right:auto !important}`;
+                if (cc.mostrarEmpresa === false) css += '.sh .lg-name{display:none !important}';
+                const O = cajaOpc(cc), ff = f => f ? `font-family:"${f}",serif !important;` : '';
+                if (O.borde) css += `.sh{--ln:#${O.borde} !important}`;
+                if (O.alto) css += `.sh{height:${O.alto}mm !important}.sh .lg{min-height:0 !important;padding:2mm !important}.sh .logo-prev{height:100%}.sh .logo-img{max-height:${O.alto - 6}mm !important;max-width:100% !important}`;
+                if (O.dv) css += '.sh>div.tt{padding:0 !important;justify-content:stretch !important}.sh .tt .lg-name,.sh .tt h2{flex:1;display:flex;align-items:center;justify-content:center;margin:0 !important}.sh .tt .lg-name{border-bottom:1px solid var(--ln)}';
+                if (!O.ceSub) css += '.sh .tt p{display:none !important}';
+                if (O.ceF || O.ceT || O.ceMay || O.ceC) css += `.sh .tt .lg-name,.sh .tt h2{${ff(O.ceF)}${O.ceT ? `font-size:${O.ceT}pt !important;` : ''}${O.ceC ? `color:#${O.ceC} !important;` : ''}${O.ceMay ? 'text-transform:uppercase !important;' : ''}}`;
+                if (O.inF || O.inT || O.inC) css += `.sh>div.sh-info,.sh>div.sh-info *{${ff(O.inF)}${O.inT ? `font-size:${O.inT}pt !important;` : ''}${O.inC ? `color:#${O.inC} !important;` : ''}}`;
+                if (O.inFil) css += '.sh>div.sh-info.fl{padding:0 !important;justify-content:stretch !important}.sh-info.fl .ci{flex:1;display:flex;align-items:center;gap:4px;padding:0 6px;white-space:nowrap;border-bottom:1px solid var(--ln)}.sh-info.fl .ci:last-child{border-bottom:0}';
+                if (cc.info && cc.info.disposicion == 'cuadricula') css += '.sh>div.sh-info.gi{display:grid !important;grid-template-columns:1fr 1fr;gap:6px 10px;align-content:center}'
+            }
+            const ce = m && m.controlCambios, es = ce && ce.estilo;
+            if (es) { const h = hexC(es.encabezadoFondo, '1F4E79'), b = hexC(es.cuerpoFondo, 'EAF1F8'), l = hexC(es.borde, '000000'); css += `.ccbox table th{background:#${h} !important;color:#fff !important;text-align:center !important;border-color:#${l} !important}.ccbox table td{background:#${b} !important;border-color:#${l} !important}.ccbox table td textarea,.ccbox table td input{background:transparent !important;border-color:transparent !important}` }
+            st.textContent = css
+        }
+        const DEFCC = [{"id": "version", "etiqueta": "Versión", "ancho": "10%"}, {"id": "fecha", "etiqueta": "Fecha", "ancho": "14%"}, {"id": "descripcion", "etiqueta": "Descripción del cambio"}, {"id": "elaboro", "etiqueta": "Elaboró", "ancho": "15%"}, {"id": "reviso", "etiqueta": "Revisó", "ancho": "15%"}, {"id": "aprobo", "etiqueta": "Aprobó", "ancho": "15%"}];
+        function ccBlock(f, pos) {
+            const m = M(), cc = m && m.controlCambios; if (!cc || cc.mostrar === false) return '';
+            if (f.code.startsWith('TH-MD') && !m.incluirModelos) return '';
+            if ((cc.ubicacion == 'despues-firmas' ? 'despues' : 'antes') != pos) return '';
+            const src = Array.isArray(cc.columnas) && cc.columnas.length ? cc.columnas : DEFCC;
+            const cols = src.map((c, i) => { c = typeof c == 'string' ? { id: c } : (c || {}); const t = ['tx', 'dt', 'nu', 'se'].includes(c.tipo) ? c.tipo : 'tx', x = { k: String(c.id || 'c' + i), l: String(c.etiqueta ?? c.id ?? ''), t }; if (t == 'se') x.o = Array.isArray(c.opciones) ? c.opciones.map(String) : []; if (/^\d+(\.\d+)?%$/.test(String(c.ancho))) x.w = c.ancho; return x });
+            const sg = JSON.stringify([cc.titulo, src]), ids = cols.map(c => c.k).join('|'), fix = v => String(v).replace('{VERSION}', S.ver || '').replace('{FECHA}', S.fecha || '');
+            if (f.ccS && f.ccS.ids !== ids) delete f.ccS;
+            if (!f.ccS) {
+                const n = Math.min(12, Math.max(1, cc.filas | 0 || 3)), base = cc.filaInicial || { version: '{VERSION}', fecha: '{FECHA}', descripcion: 'Emisión inicial del documento' }, r0 = {};
+                if (Array.isArray(cc.filasIniciales) && cc.filasIniciales.length) {
+                    f.ccS = { k: 't', t: '', c: [], r: cc.filasIniciales.slice(0, 12).map(o => { const r = {}; Object.entries(o || {}).forEach(([k, v]) => { if (cols.some(c => c.k == k)) r[k] = fix(v) }); return r }) }
+                } else {
+                    Object.entries(base).forEach(([k, v]) => { if (cols.some(c => c.k == k)) r0[k] = fix(v) });
+                    f.ccS = { k: 't', t: '', c: [], r: [r0, ...Array.from({ length: n - 1 }, () => ({}))] }
+                }
+            }
+            f.ccS.ids = ids;
+            if (f.ccS.sg !== sg) { f.ccS.sg = sg; f.ccS.t = String(cc.titulo || 'Control de cambios'); f.ccS.c = cols }
+            return `<div class="ccbox">${sec(f.ccS)}</div>`
+        }
+        function cargarModelos(j) {
+            const raw = Array.isArray(j) ? j : (j && Array.isArray(j.modelos)) ? j.modelos : [j];
+            const ok = raw.filter(x => x && typeof x == 'object' && !Array.isArray(x) && ['codigo', 'cajaCalidad', 'controlCambios'].some(k => x[k] && typeof x[k] == 'object'));
+            if (!ok.length) throw 0;
+            S.modelos = ok.map((x, i) => ({ ...x, nombre: String(x.nombre || 'Modelo ' + (i + 1)) })); S.modeloActivo = 0; clearCodM(); save(); render();
+            if (ok.length < raw.length) alert(`Se cargaron ${ok.length} modelo(s). ${raw.length - ok.length} entrada(s) no tenían codigo, cajaCalidad ni controlCambios y se omitieron.`)
+        }
+        function quitarModelo() { if (!confirm('¿Quitar los modelos cargados y volver al estilo original?')) return; S.modelos = []; S.modeloActivo = null; clearCodM(); save(); render() }
+        function descargarEjemplo() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(MODELO_EJEMPLO, null, 2)], { type: 'application/json' })); a.download = 'modelos_codificacion_ejemplo.json'; a.click() }
+        function modelPanel() {
+            const L = Array.isArray(S.modelos) ? S.modelos : [], a = M();
+            return `<div class="mgp" style="margin-top:10px;padding:10px;border:1px solid #3a4a7a;border-radius:10px">
+ <div style="font-size:12px;font-weight:700;color:#f5b82e;margin-bottom:6px">Modelo de codificación (Caja de Calidad y control de cambios)</div>
+ <p style="font-size:11px;color:#8fa3d9;margin:0 0 8px">${a ? `Modelo activo: <b>${esc(a.nombre)}</b>. Toda la aplicación usa este estilo.` : 'Sin modelo cargado: la aplicación usa el estilo original.'}</p>
+ ${L.length ? `<select data-mod><option value="">Estilo original (sin modelo)</option>${L.map((x, i) => `<option value="${i}"${a === x ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
+ <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">${btn('Cargar modelo JSON', () => $('impM').click())}${L.length ? btn('Quitar modelo', quitarModelo) : ''}${btn('Descargar ejemplo', descargarEjemplo)}</div></div>`
+        }
+        $('impM').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; f.text().then(x => { try { cargarModelos(JSON.parse(x)) } catch (_) { alert('El archivo no es un JSON de modelos de codificación válido. Debe traer al menos «codigo», «cajaCalidad» o «controlCambios».') } }) };
+        document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || t.dataset.mod === undefined) return; S.modeloActivo = t.value === '' ? null : +t.value; clearCodM(); save(); render() });
+        /* ===== Ejemplos de diligenciamiento y exportación a Excel / CSV ===== */
+        const ejP = n => String(n).padStart(2, '0');
+        const ejD = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${ejP(d.getMonth() + 1)}-${ejP(d.getDate())}` };
+        const ejDT = (n, h) => ejD(n) + 'T' + h;
+        const ejFl = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }) };
+        const ejPersona = () => ({ nombre: 'Laura Marcela Rojas Pérez', cc: '1.020.456.789', cargo: 'Analista de Gestión Humana', area: 'Gestión Humana', jefe: 'Carlos Andrés Gómez', contrato: 'Indefinido', educ: 'Profesional en Psicología', exp: '2 años en procesos de selección', ingreso: ejD(7) });
+        /* Cada ejemplo es una lista por sección: campos -> valores en orden (null = dato compartido u omitir); tablas -> filas con las columnas editables; párrafos -> null */
+        const EX = {
+            'TH-FR-01': [[ejD(0), null, null, '2', null], ['Nueva Creación', 'No aplica'], [null, '$2.800.000 – $3.200.000', 'Lunes a viernes, 8:00 a.m. a 5:30 p.m.'], ['Se requiere ampliar el equipo de Gestión Humana por el aumento de procesos de selección del último trimestre.']],
+            'TH-FR-02': [[null, null, 'Coordinador de Gestión Humana', 'Auxiliar de Gestión Humana'], ['Ejecutar los procesos de atracción, selección y vinculación de personal conforme a las políticas de la empresa.'], [null, null, 'Contratación laboral, entrevistas por competencias y Excel intermedio'], [['Recibir y analizar las requisiciones de personal', 'Semanal'], ['Publicar vacantes y filtrar hojas de vida', 'Diaria'], ['Elaborar informes del proceso de selección', 'Mensual']]],
+            'TH-FR-03': [[null, null, '300 123 4567', 'laura.rojas@correo.com', 'Bogotá'], ['Psicóloga con 2 años de experiencia en selección de personal, orientada a resultados y al trabajo en equipo.'], [['Psicóloga', 'Universidad Nacional de Colombia', '2022', 'Graduado'], ['Especialización en Gestión del Talento Humano', 'Pontificia Universidad Javeriana', '2025', 'En curso']], [['Comercial Andina S.A.S.', 'Auxiliar de Selección', ejD(-1200), ejD(-400), 'María Torres – 310 555 0101'], ['Servicios Integrales Ltda.', 'Analista de Gestión Humana', ejD(-390), ejD(-15), 'Carlos Gómez – 311 555 0202']]],
+            'TH-FR-04': [[null, ejD(0)], [['Laura Rojas', 'Andrés Pardo', 'Camila Ruiz'], ['4', '3', '5'], ['4', '5', '3'], ['5', '3', '4'], ['4', '4', '4'], ['3', '4', '5'], ['Preseleccionada', 'En espera', 'Preseleccionada']]],
+            'TH-FR-05': [[null, null, 'Comercial Andina S.A.S.', 'María Torres – Jefe de Gestión Humana'], ['Sí, del 15/03/2022 al 30/06/2025.', 'Terminación del contrato por vencimiento del plazo.', 'Cumplió las metas asignadas y se destacó por su puntualidad y compromiso.', 'Responsabilidad, análisis de información y trato respetuoso.', 'Gestionar mejor los tiempos en periodos de alta carga laboral.', 'Sí, por su desempeño y su actitud de servicio.']],
+            'TH-FR-06': [[[ejD(-6), 'Laura Rojas Pérez', '300 123 4567 / laura.rojas@correo.com', 'Analista de Gestión Humana', 'Entrevista HR', 'En Proceso'], [ejD(-5), 'Andrés Pardo Gil', '311 456 7890 / a.pardo@correo.com', 'Auxiliar Logístico', 'Prueba Técnica', 'En Proceso'], [ejD(-3), 'Camila Ruiz Soto', '315 222 3344 / camila.ruiz@correo.com', 'Analista Contable', 'Exámenes Médicos', 'Contratado'], [ejD(-2), 'Julián Vargas Mora', '320 555 8899 / julian.v@correo.com', 'Auxiliar Logístico', 'Filtro HV', 'Descartado']]],
+            'TH-FR-07': [[null, null], [['4'], ['5'], ['3']]],
+            'TH-FR-08': [[null, null, null, 'Ingreso / Pre-ocupacional'], [['Examen físico ocupacional con énfasis osteomuscular', 'Visiometría / Optometría', 'Audiometría tonal']]],
+            'TH-FR-09': [[null, null], [[true, 'Ampliada al 150 %'], [true, ''], [true, 'Título de pregrado'], [true, '2 certificados'], [true, 'Sura y Porvenir'], [false, 'Pendiente: la entrega el lunes'], [true, 'Apto sin restricciones']]],
+            'TH-FR-10': [[null, null, 'M', '32', '39'], [[ejD(0), 'Camisa institucional', '2', 'Dotación de ley'], [ejD(0), 'Pantalón de trabajo', '2', 'Dotación de ley'], [ejD(0), 'Botas de seguridad', '1', 'EPP – seguridad industrial'], [ejD(0), 'Guantes de protección', '3', 'EPP – reposición']]],
+            'TH-FR-11': [[null, null], [[ejD(0), 'Completado'], [ejD(0), 'Completado'], [null, 'Pendiente'], [null, 'Pendiente']]],
+            'TH-FR-12': [['Inducción en Seguridad y Salud en el Trabajo', ejDT(2, '09:00'), 'Paula Mendoza – Responsable SST', '2'], [['Laura Marcela Rojas Pérez', '1.020.456.789', 'Analista de Gestión Humana', 'Firmado'], ['Andrés Pardo Gil', '1.015.332.101', 'Auxiliar Logístico / Operaciones', 'Firmado'], ['Camila Ruiz Soto', '52.870.145', 'Analista Contable / Finanzas', 'Firmado']]],
+            'TH-FR-13': [[['5'], ['4'], ['5'], ['4']]],
+            'TH-FR-14': [[null, null, null, 'Enero – diciembre ' + new Date().getFullYear()], [['4'], ['5'], ['4']]],
+            'TH-FR-15': [[['Gestión del tiempo en los cierres mensuales', 'Aplicar planificación semanal con prioridades y seguimiento del jefe', ejD(60), 'Entregas a tiempo ≥ 95 %'], ['Manejo de Excel avanzado', 'Realizar el curso de Excel avanzado (20 h)', ejD(90), 'Certificado y 2 informes automatizados']]],
+            'TH-FR-16': [[['Excel avanzado', 'Área contable y administrativa', 'Febrero', '$3.500.000'], ['Seguridad y Salud en el Trabajo', 'Todo el personal', 'Marzo', '$2.000.000'], ['Liderazgo y comunicación asertiva', 'Jefes y coordinadores', 'Junio', '$4.800.000']]],
+            'TH-FR-17': [['Excel avanzado', '5', 'Aplicaré las tablas dinámicas y las fórmulas para automatizar los informes mensuales de mi área.']],
+            'TH-FR-18': [[['$8.000.000', '$6.500.000'], ['$12.000.000', '$9.800.000'], ['$15.000.000', '$15.000.000'], ['$6.000.000', '$5.200.000']]],
+            'TH-FR-19': [[['Laura Rojas – Analista de Gestión Humana', 'Gestión del cambio', '4', '3'], ['Andrés Pardo – Auxiliar Logístico', 'Trabajo en equipo', '3', '3']]],
+            'TH-FR-20': [[null, null, 'Coordinadora de Gestión Humana', '2 años']],
+            'TH-FR-21': [[['Día de la familia', 'Familia y recreación', 'Junio', 'Asistencia ≥ 80 % del personal'], ['Pausas activas y salud física', 'Salud física', 'Todo el año', 'Participación mensual ≥ 70 %'], ['Reconocimiento al mejor colaborador', 'Reconocimiento', 'Diciembre', 'Satisfacción ≥ 4 / 5']]],
+            'TH-FR-22': [[[ejD(-20), ejD(-19), 'Analista de Gestión Humana', 'Requisición recibida del área solicitante'], [ejD(-19), ejD(-18), 'Analista de Gestión Humana', ''], [ejD(-18), ejD(-17), 'Coordinador de Gestión Humana', 'Reclutamiento externo'], [ejD(-17), ejD(-16), 'Analista de Gestión Humana', 'Publicada en la bolsa de empleo'], [ejD(-12), null, 'Analista de Gestión Humana', 'En curso']]],
+            'TH-FR-23': [[['Sí', ''], ['Sí', ''], ['Sí', 'Reclutamiento externo'], ['Parcialmente', 'Falta el soporte de la publicación'], ['No', 'Pendiente de ejecución']], ['Carlos Andrés Gómez', ejD(0)]],
+            'TH-MD-01': [null], 'TH-MD-02': [null, null, null], 'TH-MD-04': [null], 'TH-MD-07': [null, null, null], 'TH-MD-08': [null, null],
+            'TH-MD-03': [null, [['85', 'Recibidas por bolsa de empleo y referidos'], ['32', 'Cumplen formación y experiencia'], ['5', 'Pasan a entrevista']], null],
+            'TH-MD-05': [null, [['Finanzas', 'Analista Contable', 'Errores en conciliaciones bancarias', 'Conciliaciones y cierre contable', 'Alta', 'Evaluación de desempeño'], ['Operaciones', 'Auxiliar Logístico', 'Manejo inadecuado de inventarios', 'Gestión de inventarios', 'Media', 'Jefe inmediato'], ['Gestión Humana', 'Analista de Gestión Humana', 'Actualización en normatividad laboral', 'Legislación laboral vigente', 'Media', 'Encuesta']]],
+            'TH-MD-06': [null, [['Familia y recreación', 'Espacios para compartir con la familia', '45 %', 'Día de la familia'], ['Salud física', 'Actividad física y pausas activas', '35 %', 'Pausas activas y jornada deportiva'], ['Salud emocional', 'Manejo del estrés', '20 %', 'Taller de manejo del estrés']], null],
+            'TH-MD-09': [null, [['Fortalecer competencias técnicas', 'Curso de Excel avanzado', 'Gestión Humana', 'Febrero', '$3.500.000', 'Asistencia ≥ 90 %'], ['Fortalecer competencias comportamentales', 'Taller de comunicación asertiva', 'Gestión Humana', 'Abril', '$2.200.000', 'Evaluación ≥ 4 / 5'], ['Cumplimiento normativo', 'Capacitación en SST', 'Responsable SST', 'Marzo', '$1.800.000', '100 % del personal capacitado']], null],
+            'TH-MD-10': [null, [['Día 1 · 8:00 a.m.', 'Bienvenida, misión, visión y valores', 'Gestión Humana', '2 h'], ['Día 1 · 10:30 a.m.', 'Reglamento interno de trabajo y beneficios', 'Gestión Humana', '1,5 h'], ['Día 1 · 2:00 p.m.', 'Inducción en seguridad y salud en el trabajo', 'Responsable SST', '2 h'], ['Día 2 · 8:00 a.m.', 'Recorrido por las áreas y presentación del equipo', 'Jefe inmediato', '2 h'], ['Día 2 · 10:30 a.m.', 'Entrega de puesto, herramientas y funciones del cargo', 'Jefe inmediato', '2 h']], null]
+        };
+        function ejMapa() {
+            const h = S.shared, per = ejPersona(), g = k => h[k] || per[k];
+            return { '[Empresa]': S.empresa, '[Nombre del trabajador]': g('nombre'), '[Nombre del candidato]': g('nombre'), '[Cédula]': g('cc'), '[Cargo]': g('cargo'), '[Área]': g('area'), '[Jefe inmediato]': g('jefe'), '[Tipo de contrato]': g('contrato'), '[Nivel educativo]': g('educ'), '[Experiencia requerida]': g('exp'), '[Fecha de ingreso]': ejFl(7), '[Año]': String(new Date().getFullYear()), '[Ciudad]': 'Bogotá', '[Conocimientos técnicos]': 'contratación laboral, entrevistas por competencias y Excel intermedio', '[Destinatario o área]': 'Gerencia Administrativa', '[Dirección o enlace de la reunión]': 'Sala de juntas, piso 3 – Sede Principal', '[Fecha de cierre]': ejFl(10), '[Fecha de fin]': ejFl(180), '[Fecha de inicio]': ejFl(7), '[Fecha límite]': ejFl(15), '[Fecha y hora]': ejFl(2) + ', 9:00 a.m.', '[Fecha]': ejFl(0), '[Fechas]': ejFl(2) + ' al ' + ejFl(3), '[Función 1]': 'Recibir y analizar las requisiciones de personal', '[Función 2]': 'Publicar vacantes y filtrar hojas de vida', '[Función 3]': 'Elaborar informes del proceso de selección', '[Hora]': '9:00 a.m.', '[IPS y dirección]': 'IPS Salud Ocupacional, Cra. 15 n.° 80-20', '[Lugar]': 'Sala de capacitación, piso 2', '[NIT]': '900.123.456-7', '[N]': '1', '[Número]': '001', '[Rango salarial]': '$2.800.000 a $3.200.000', '[Representante legal]': 'Juan Pablo Martínez', '[Responsable de Talento Humano]': 'Carlos Andrés Gómez', '[Valor]': '2.800.000', '[dos (2) meses]': 'dos (2) meses', '[quincenales / mensuales]': 'mensuales' }
+        }
+        function cargarEjemplo() {
+            const f = S.forms[cur], ex = EX[f.code]; if (!ex) { alert('Este formato aún no tiene ejemplo.'); return }
+            if (!confirm('¿Cargar el ejemplo en este formato? Se reemplazarán los datos que haya escrito aquí (puede deshacerlo con «Deshacer ejemplo»).')) return;
+            if (!f.exBak) f.exBak = { secs: JSON.stringify(f.secs), sh: {} };
+            const sh = S.shared, per = ejPersona(), mapa = ejMapa();
+            f.secs.forEach((s, i) => {
+                const e = ex[i];
+                if (s.k == 'f') s.f.forEach((d, j) => {
+                    if (d.b) { if (!sh[d.b] && per[d.b]) { f.exBak.sh[d.b] = 1; sh[d.b] = per[d.b] } return }
+                    d.v = d.t == 'mu' ? [] : '';
+                    if (Array.isArray(e) && e[j] != null) d.v = d.t == 'mu' ? [].concat(e[j]) : e[j]
+                });
+                if (s.k == 't') {
+                    const fixed = s.c.some(c => c.t == 'x'), cols = s.c.filter(c => c.t != 'x' && c.t != 'f');
+                    s.r.forEach(r => cols.forEach(c => { delete r[c.k] }));
+                    if (!Array.isArray(e)) return;
+                    if (!fixed) s.r.length = Math.max(e.length, 1);
+                    e.forEach((row, ri) => { if (!s.r[ri]) { if (fixed) return; s.r[ri] = {} } cols.forEach((c, ci) => { const v = row[ci]; if (v == null) return; s.r[ri][c.k] = c.t == 'ck' ? !!v : v }) })
+                }
+                if (s.k == 'd') s.p = s.p.map(t => Object.entries(mapa).reduce((t, [k, v]) => t.split(k).join(v), t))
+            });
+            save(); render()
+        }
+        function deshacerEjemplo() { const f = S.forms[cur]; if (!f.exBak) return; f.secs = JSON.parse(f.exBak.secs); Object.keys(f.exBak.sh).forEach(k => { delete S.shared[k] }); delete f.exBak; save(); render() }
+
+        /* --- Exportación: filas comunes para Excel y CSV --- */
+        const fmtF = v => v && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) + (v.length > 10 ? ' ' + v.slice(11, 16) : '') : (v ?? '');
+        const numX = v => v !== '' && v != null && !isNaN(parseFloat(v)) && isFinite(v) ? parseFloat(v) : (v ?? '');
+        const codigoDe = f => M() ? codeShow(f) : f.code;
+        function docRows(f, xl) {
+            const R2 = [], m = M(), put = (v, st) => R2.push({ v: v.map(x => typeof x == 'string' ? cv(x) : x), s: st || 'td' });
+            const mean = a => a.length ? Math.round(a.reduce((x, y) => x + y) / a.length * 10) / 10 : '';
+            const fv = d => { const o = d.b ? S.shared : d, v = o[d.b || 'v']; if (Array.isArray(v)) return v.join('; '); if (d.t == 'ck') return v ? 'Sí' : 'No'; if (d.t == 'dt' || d.t == 'dl') return fmtF(v); if (d.t == 'nu') return numX(v); return v ?? '' };
+            const cell = (r, c) => c.t == 'x' ? (r[c.k] ?? '') : c.t == 'f' ? ((r[c.f[0]] || r[c.f[1]]) ? num(r[c.f[0]]) - num(r[c.f[1]]) : '') : c.t == 'ck' ? (r[c.k] ? 'Sí' : 'No') : (c.t == 'dt' || c.t == 'dl') ? fmtF(r[c.k]) : c.t == 'nu' ? numX(r[c.k]) : (r[c.k] ?? '');
+            const tabla = (s, sty) => {
+                put(s.c.map(c => c.l), sty ? 'cth' : 'th'); s.r.forEach(r => put(s.c.map(c => cell(r, c)), sty ? 'ctd' : undefined));
+                const sc = k => s.r.map(r => parseFloat(r[k])).filter(x => x > 0 && x <= 5);
+                if (s.avg) put(['Promedio', mean(sc(s.avg))], 'sum');
+                if (s.avgc) put(s.c.map((c, i) => i == 0 ? 'Promedio' : s.avgc.includes(c.k) ? mean(sc(c.k)) : ''), 'sum');
+                if (s.prog) { const d = s.r.filter(r => r[s.prog] && (!s.pv || r[s.prog] == s.pv)).length; put(['Avance', `${d} de ${s.r.length} (${Math.round(d / (s.r.length || 1) * 100)} %)`], 'sum') }
+                if (s.tot) { const a = s.r.reduce((t, r) => t + num(r.b), 0), b = s.r.reduce((t, r) => t + num(r.c), 0); put(['Total asignado', a], 'sum'); put(['Total ejecutado', b], 'sum'); put(['Diferencia', a - b], 'sum') }
+            };
+            if (!xl) { put([S.empresa], 'title'); put([f.title], 'title'); if (f.sub) put([f.sub], 'sub'); put(['Código', codigoDe(f)]); put(['Versión', S.ver]); put(['Fecha de emisión', S.fecha]); put(['Página', f.pag || '1 de 1']); put([], 'blank') }
+            const cc = m && m.controlCambios, isMD = f.code.startsWith('TH-MD'), conCC = cc && cc.mostrar !== false && f.ccS && (!isMD || m.incluirModelos);
+            const bloqueCC = () => { put([f.ccS.t], 'sec'); tabla(f.ccS, cc && cc.estilo); put([], 'blank') };
+            f.secs.forEach(s => {
+                put([s.t], 'sec');
+                if (s.k == 'f') { put(['Campo', 'Valor'], 'th'); s.f.forEach(d => put([d.l, fv(d)])) }
+                if (s.k == 't') tabla(s);
+                if (s.k == 'd') s.p.forEach(t => put([t], 'p'));
+                if (s.k == 'n') s.l.forEach(t => put([t], 'p'));
+                put([], 'blank')
+            });
+            if (conCC && cc.ubicacion != 'despues-firmas') bloqueCC();
+            if (f.sig && f.sig.length) { put(['Firmas'], 'sec'); put(f.sig.map(g => g[0]), 'th'); put(f.sig.map(g => g[1])) }
+            if (conCC && cc.ubicacion == 'despues-firmas') bloqueCC();
+            return R2
+        }
+        const nombreArch = f => (codigoDe(f) + '_' + f.title).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 70);
+        function bajar(blob, nombre) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }
+        function aCSV(f) {
+            const q = v => { if (v == null) return ''; if (typeof v == 'number') return String(v).replace('.', ','); v = String(v); if (/^[=+@\t\r]/.test(v) || (/^-/.test(v) && isNaN(v))) v = "'" + v; return /[";\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v };
+            bajar(new Blob(['\ufeff' + docRows(f).map(r => r.v.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), nombreArch(f) + '.csv')
+        }
+        const crcT = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0 } return t })();
+        const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0 };
+        function zipear(files) {
+            const enc = new TextEncoder(), parts = [], cen = [], u16 = v => [v & 255, v >> 8 & 255], u32 = v => [v & 255, v >> 8 & 255, v >> 16 & 255, v >> 24 & 255];
+            const now = new Date(), tm = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), dt = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate(); let off = 0;
+            files.forEach(f => {
+                const nm = enc.encode(f.n), d = typeof f.d == 'string' ? enc.encode(f.d) : f.d, c = crc32(d);
+                const lh = new Uint8Array([0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(tm), ...u16(dt), ...u32(c), ...u32(d.length), ...u32(d.length), ...u16(nm.length), ...u16(0)]);
+                parts.push(lh, nm, d);
+                cen.push(new Uint8Array([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(tm), ...u16(dt), ...u32(c), ...u32(d.length), ...u32(d.length), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+                off += lh.length + nm.length + d.length
+            });
+            const csz = cen.reduce((a, b) => a + b.length, 0);
+            return new Blob([...parts, ...cen, new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(csz), ...u32(off), 0, 0])], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+        }
+        /* --- Excel con Caja de Calidad (logo | empresa y título | datos de control) --- */
+        const PRI = '2B4ACB', GC = 20, TOTW = 104, CWX = TOTW / GC;
+        function imgInfo(url) {
+            const m = /^data:image\/(png|jpeg|jpg);base64,(.+)$/.exec(url || ''); if (!m) return null;
+            let b; try { const t = atob(m[2]); b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i) } catch (_) { return null }
+            const ext = m[1] == 'png' ? 'png' : 'jpeg'; let w = 0, h = 0;
+            if (ext == 'png') { w = ((b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19]) >>> 0; h = ((b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23]) >>> 0 }
+            else { let i = 2; while (i + 9 < b.length) { if (b[i] != 0xFF) { i++; continue } const mk = b[i + 1]; if (mk == 0xFF) { i++; continue } if (mk == 1 || (mk >= 0xD0 && mk <= 0xD9)) { i += 2; continue } if (mk >= 0xC0 && mk <= 0xCF && mk != 0xC4 && mk != 0xC8 && mk != 0xCC) { h = (b[i + 5] << 8) | b[i + 6]; w = (b[i + 7] << 8) | b[i + 8]; break } i += 2 + ((b[i + 2] << 8) | b[i + 3]) } }
+            return w > 0 && h > 0 ? { b, w, h, ext } : null
+        }
+        function cajaItems(f) {
+            const m = M(), cc = m && m.cajaCalidad, inf = (cc && cc.info) || {}, V = { codigo: () => codigoDe(f), version: () => String(S.ver ?? ''), fecha: () => String(S.fecha ?? ''), pagina: () => String(f.pag || '1 de 1') };
+            const lista = cc && Array.isArray(inf.campos) && inf.campos.length ? inf.campos : Object.keys(DL);
+            return lista.map(x => typeof x == 'string' ? { id: x } : (x || {})).map(x => {
+                let v; if (x.valor != null) v = cv(String(x.valor)); else { const g = own(V, x.id); if (!g) return null; const fm = String(x.formato || '{V}'); v = fm.indexOf('{V}') < 0 ? g() : fm.replace('{V}', g()) }
+                return { et: x.etiqueta != null ? String(x.etiqueta) : (own(DL, x.id) || ''), v }
+            }).filter(Boolean)
+        }
+        function fracZonas(cols, md) {
+            const ok = v => /^(\d+(\.\d+)?(%|fr|px|mm)|auto)$/.test(v), c = Array.isArray(cols) ? cols.map(v => String(v).trim()).filter(ok) : [];
+            let a = c.length == 3 ? c : ['20%', '1fr', '24%']; if (md) a = a.slice(0, 2); let fx = 0, fr = 0;
+            const r = a.map(v => { const n = parseFloat(v); if (/%$/.test(v)) { fx += n / 100; return n / 100 } if (/px$/.test(v)) { fx += n / 700; return n / 700 } if (/mm$/.test(v)) { fx += n / 190; return n / 190 } fr++; return null });
+            return r.map(x => x == null ? Math.max(0.1, (1 - fx) / fr) : x)
+        }
+        function repartir(pesos) {
+            const k = pesos.length, sum = pesos.reduce((a, b) => a + b, 0) || 1, rem = GC - k, base = pesos.map(w => 1 + Math.floor(rem * w / sum)); let left = GC - base.reduce((a, b) => a + b, 0);
+            pesos.map((w, i) => [rem * w / sum - Math.floor(rem * w / sum), i]).sort((a, b) => b[0] - a[0]).forEach(([_, i]) => { if (left > 0) { base[i]++; left-- } }); return base
+        }
+        function xlsxParte(f, ix) {
+            const X = t => String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const colL = i => { let t = '', n = i + 1; while (n > 0) { const m = (n - 1) % 26; t = String.fromCharCode(65 + m) + t; n = Math.floor((n - 1) / 26) } return t };
+            const run = (t, o = {}) => `<r><rPr>${o.b ? '<b/>' : ''}<sz val="${o.sz || 11}"/><color rgb="FF${o.c || '000000'}"/><rFont val="${o.f || 'Calibri'}"/></rPr><t xml:space="preserve">${X(t)}</t></r>`;
+            const grid = [], merges = [], hts = []; let img = null;
+            const put = (r, c, s, ct) => { (grid[r] = grid[r] || [])[c] = { s, ct } };
+            const zone = (r1, c1, r2, c2, s, ct) => { for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) put(r, c, s, r == r1 && c == c1 ? ct : ''); if (r1 != r2 || c1 != c2) merges.push(`${colL(c1)}${r1 + 1}:${colL(c2)}${r2 + 1}`) };
+            const lineas = (t, un) => String(t ?? '').split('\n').reduce((a, l) => a + Math.max(1, Math.ceil(l.length / (un * 1.1))), 0);
+            /* --- Caja de calidad --- */
+            const m = M(), cc = m && m.cajaCalidad, isMD = f.code.startsWith('TH-MD'), md = isMD && !(m && m.incluirModelos), it = md ? [] : cajaItems(f);
+            const O = cajaOpc(cc), fil = !md && O.inFil, kN = it.length, nuevo = !!(O.alto || O.dv || fil), NR = fil ? (O.dv && kN % 2 ? 2 * kN : (kN || 1)) : (O.dv ? 2 : 1);
+            const cuad = !nuevo && !md && cc && cc.info && cc.info.disposicion == 'cuadricula', R = nuevo ? NR : cuad ? Math.max(1, Math.ceil(it.length / 2)) : 1, mostrarEmp = !(cc && cc.mostrarEmpresa === false);
+            const KO = Math.max(0, Math.min(6, Math.round(redMM(cc) / 2 / 9.6))), GB = GC - 2 * KO, fr = fracZonas(cc && cc.columnas, md), LC = Math.min(8, Math.max(2, Math.round(fr[0] * GB))), IC = md ? 0 : Math.min(8, Math.max(cuad ? 7 : 4, Math.round(fr[2] * GB))), CC = GB - LC - IC, cA0 = Math.floor(IC / 2);
+            const wI = n => Math.max(1, n * CWX * 0.9), lnI = (x, w) => lineas((x.et ? x.et + ': ' : '') + x.v, w);
+            const needs = md ? [0] : cuad ? Array.from({ length: R }, (_, q) => Math.max(2, ...[it[q * 2], it[q * 2 + 1]].map((x, k) => x ? lnI(x, wI(k ? IC - cA0 : cA0)) : 0)) * 14.5 + 8) : [it.reduce((a, x) => a + lnI(x, wI(IC)), 0) * 14.5 + 12];
+            const needC = (mostrarEmp ? 18 : 0) + 21 * lineas(cv(String(f.title)), CC * CWX * 0.8) + (f.sub ? 16 : 0) + 14, sumN = needs.reduce((a, b) => a + b, 0), total = O.alto ? O.alto * 72 / 25.4 : Math.max(70, needC, sumN), extra = (total - sumN) / R, rowH = nuevo ? total / R : needs[0] + extra;
+            if (nuevo) for (let q = 0; q < R; q++) hts[q] = total / R; else needs.forEach((n, q) => { hts[q] = n + extra }); hts[R] = 8;
+            img = imgInfo(S.logo);
+            zone(0, KO, R - 1, KO + LC - 1, O.borde ? 12 : img ? 8 : 9, img ? '' : { t: 'LOGO' });
+            const UP = t => O.ceMay ? String(t).toUpperCase() : String(t), fc = { f: O.ceF || undefined, c: O.ceC || PRI };
+            const rEmp = run(UP(S.empresa), { b: 1, sz: O.ceT || 12, ...fc }), rTit = run(UP(cv(String(f.title))), { b: 1, sz: O.ceT || 14, ...fc }), rSub = f.sub && O.ceSub ? run(cv(String(f.sub)), { sz: 10, c: '64748B', f: O.ceF || undefined }) : '';
+            const sC = O.borde ? 12 : 10, cl = KO + LC, cr = KO + LC + CC - 1;
+            if (O.dv) { zone(0, cl, NR / 2 - 1, cr, sC, { rt: mostrarEmp ? rEmp : '' }); zone(NR / 2, cl, NR - 1, cr, sC, { rt: rTit + (rSub ? run('\n') + rSub : '') }) }
+            else zone(0, cl, R - 1, cr, sC, { rt: (mostrarEmp ? rEmp + run('\n') : '') + rTit + (rSub ? run('\n') + rSub : '') });
+            const rtItem = (x, last) => (x.et ? run(x.et + ':', { b: 1, sz: O.inT || 10, c: O.inC || '1E293B', f: O.inF || undefined }) + run(' ') : '') + run(x.v, { sz: O.inT || 10, c: O.inC || '334155', f: O.inF || undefined }) + (last ? '' : run('\n'));
+            if (!md) {
+                const c0 = KO + LC + CC;
+                const sI = O.borde ? 13 : 11;
+                if (fil) it.forEach((x, i) => { const per = NR / kN; zone(i * per, c0, (i + 1) * per - 1, GC - 1 - KO, sI, { rt: rtItem(x, true) }) });
+                else if (!cuad) zone(0, c0, R - 1, GC - 1 - KO, sI, { rt: it.map((x, i) => rtItem(x, i == it.length - 1)).join('') });
+                else { const cA = Math.floor(IC / 2); for (let i = 0; i < R * 2; i++) { const r = Math.floor(i / 2), a = i % 2 ? c0 + cA : c0, z = i % 2 ? GC - 1 - KO : c0 + cA - 1, x = it[i]; zone(r, a, r, z, 11, x ? { rt: rtItem({ et: x.et, v: x.v }, true) } : '') } }
+            }
+            /* --- Cuerpo del formato --- */
+            const body = docRows(f, true); let r = R + 1, sp = [GC];
+            const cellXml = v => typeof v == 'number' && isFinite(v) ? { n: v } : (v == null || v === '') ? '' : { t: String(v) };
+            body.forEach((row, i) => {
+                if (row.s == 'blank') { hts[r] = 8; r++; return }
+                if (row.s == 'sec') { zone(r, 0, r, GC - 1, 4, cellXml(row.v[0])); hts[r] = 21; r++; return }
+                if (row.s == 'p') { zone(r, 0, r, GC - 1, 7, cellXml(row.v[0])); hts[r] = Math.min(409, lineas(row.v[0], TOTW) * 15 + 5); r++; return }
+                if (row.s == 'th' || row.s == 'cth') { const blk = []; for (let j = i; j < body.length && !['blank', 'sec', 'p'].includes(body[j].s); j++) blk.push(body[j]); const k = Math.min(GC, row.v.length); sp = repartir(Array.from({ length: k }, (_, c) => Math.max(6, Math.min(50, blk.reduce((a, b) => Math.max(a, String(b.v[c] ?? '').split('\n').reduce((x, y) => Math.max(x, y.length), 0)), 0) + 2)))) }
+                const st = row.s == 'th' ? 1 : row.s == 'cth' ? 14 : row.s == 'ctd' ? 15 : row.s == 'sum' ? 6 : 5; let c = 0, ln = 1;
+                row.v.forEach((v, j) => { const last = j == row.v.length - 1, span = last ? GC - c : sp[Math.min(j, sp.length - 1)]; zone(r, c, r, c + span - 1, st, cellXml(v)); ln = Math.max(ln, lineas(v, span * CWX)); c += span });
+                hts[r] = Math.max(19, ln * 15 + 4); r++
+            });
+            /* --- XML de la hoja --- */
+            const ctXml = (ref2, s, ct) => !ct ? `<c r="${ref2}" s="${s}"/>` : ct.n != null ? `<c r="${ref2}" s="${s}"><v>${ct.n}</v></c>` : ct.rt ? `<c r="${ref2}" s="${s}" t="inlineStr"><is>${ct.rt}</is></c>` : `<c r="${ref2}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(ct.t)}</t></is></c>`;
+            let xml = ''; for (let i = 0; i < r; i++) { const cs = grid[i] || []; let cells = ''; for (let c = 0; c < GC; c++) if (cs[c]) cells += ctXml(colL(c) + (i + 1), cs[c].s, cs[c].ct); xml += `<row r="${i + 1}"${hts[i] ? ` ht="${hts[i].toFixed(1)}" customHeight="1"` : ''}>${cells}</row>` }
+            const mg2 = mg(), pm = k => (mg2[k] / 25.4).toFixed(3), NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', RL = 'http://schemas.openxmlformats.org/package/2006/relationships', OD = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+            let drawing = '', files = [];
+            if (img) {
+                const cpx = CWX * 7, zw = LC * cpx, zh = total * 4 / 3, k = Math.min((zw - 20) / img.w, (zh - 16) / img.h, 1), dw = img.w * k, dh = img.h * k, ox = (zw - dw) / 2, oy = (zh - dh) / 2, rpx = rowH * 4 / 3, E = v => Math.round(v * 9525);
+                const colR = Math.min(LC - 1, Math.floor(ox / cpx)), col = KO + colR, row2 = Math.min(R - 1, Math.floor(oy / rpx));
+                drawing = `<drawing r:id="rId1"/>`;
+                files.push({ n: `xl/worksheets/_rels/sheet${ix}.xml.rels`, d: `${H}<Relationships xmlns="${RL}"><Relationship Id="rId1" Type="${OD}/drawing" Target="../drawings/drawing${ix}.xml"/></Relationships>` },
+                    { n: `xl/drawings/drawing${ix}.xml`, d: `${H}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>${E(ox - colR * cpx)}</xdr:colOff><xdr:row>${row2}</xdr:row><xdr:rowOff>${E(oy - row2 * rpx)}</xdr:rowOff></xdr:from><xdr:ext cx="${E(dw)}" cy="${E(dh)}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${OD}" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${E(dw)}" cy="${E(dh)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>` },
+                    { n: `xl/drawings/_rels/drawing${ix}.xml.rels`, d: `${H}<Relationships xmlns="${RL}"><Relationship Id="rId1" Type="${OD}/image" Target="../media/image1.${img.ext == 'png' ? 'png' : 'jpeg'}"/></Relationships>` })
+            }
+            const sheet = `${H}<worksheet xmlns="${NS}" xmlns:r="${OD}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><cols><col min="1" max="${GC}" width="${CWX.toFixed(2)}" customWidth="1"/></cols><sheetData>${xml}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map(x => `<mergeCell ref="${x}"/>`).join('')}</mergeCells>` : ''}<pageMargins left="${pm('l')}" right="${pm('r')}" top="${pm('t')}" bottom="${pm('b')}" header="0.3" footer="0.3"/><pageSetup paperSize="1" orientation="portrait" fitToWidth="1" fitToHeight="0"/>${drawing}</worksheet>`;
+            const bd = (st, c) => `<border><left style="${st}"><color rgb="${c}"/></left><right style="${st}"><color rgb="${c}"/></right><top style="${st}"><color rgb="${c}"/></top><bottom style="${st}"><color rgb="${c}"/></bottom><diagonal/></border>`;
+            const fill = c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`;
+            const xf = (font, fl, bo, al) => `<xf numFmtId="0" fontId="${font}" fillId="${fl}" borderId="${bo}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${al ? ` applyAlignment="1"><alignment ${al}/></xf>` : '/>'}`;
+            const styles = `${H}<styleSheet xmlns="${NS}"><fonts count="6"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF${PRI}"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="9"/><color rgb="FF64748B"/><name val="Calibri"/></font></fonts><fills count="9"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('FFD9E2F3')}${fill('FF' + PRI)}${fill('FFF2F2F2')}${fill('FFFFFFFF')}${fill('FFF8FAFC')}${fill('FF' + hexC(((m && m.controlCambios && m.controlCambios.estilo) || {}).encabezadoFondo, '1F4E79'))}${fill('FF' + hexC(((m && m.controlCambios && m.controlCambios.estilo) || {}).cuerpoFondo, 'EAF1F8'))}</fills><borders count="5"><border><left/><right/><top/><bottom/><diagonal/></border>${bd('thin', 'FFBFBFBF')}${bd('dashed', 'FF94A3B8')}${bd('thin', 'FF' + (O.borde || '000000'))}${bd('thin', 'FF' + hexC(((m && m.controlCambios && m.controlCambios.estilo) || {}).borde, '000000'))}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="16">${xf(0, 0, 0)}${xf(1, 2, 1, 'vertical="center" wrapText="1"')}${xf(2, 0, 0)}${xf(3, 0, 0)}${xf(4, 3, 0)}${xf(0, 0, 1, 'vertical="top" wrapText="1"')}${xf(1, 4, 1, 'vertical="top" wrapText="1"')}${xf(0, 0, 0, 'vertical="top" wrapText="1"')}${xf(0, 0, 1, 'horizontal="center" vertical="center"')}${xf(5, 6, 2, 'horizontal="center" vertical="center"')}${xf(0, 0, 1, 'horizontal="center" vertical="center" wrapText="1"')}${xf(0, 5, 1, 'horizontal="left" vertical="center" wrapText="1" indent="1"')}${xf(0, 0, 3, 'horizontal="center" vertical="center" wrapText="1"')}${xf(0, 0, 3, 'horizontal="left" vertical="center" wrapText="1" indent="1"')}${xf(4, 7, 4, 'horizontal="center" vertical="center" wrapText="1"')}${xf(0, 8, 4, 'vertical="top" wrapText="1"')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+            const nom = codigoDe(f).replace(/[\[\]:*?\/\\]/g, '-').slice(0, 31) || 'Formato';
+            return { sheet, files, styles, nom, img, H, NS, RL, OD, X }
+        }
+        function paqueteXLSX(fs) {
+            const partes = fs.map((f, i) => xlsxParte(f, i + 1)), p0 = partes[0], { H, NS, RL, OD, X } = p0;
+            const img = partes.find(p => p.img), ext = img ? (img.img.ext == 'png' ? 'png' : 'jpeg') : '', usados = new Set();
+            const nombres = partes.map(p => { let n = p.nom.slice(0, 31), k = 2; while (usados.has(n.toLowerCase())) { const suf = '-' + k++; n = p.nom.slice(0, 31 - suf.length) + suf } usados.add(n.toLowerCase()); return n });
+            const ct = partes.map((p, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` + (p.img ? `<Override PartName="/xl/drawings/drawing${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>` : '')).join('');
+            const files = [
+                { n: '[Content_Types].xml', d: `${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${img ? `<Default Extension="${ext}" ContentType="image/${ext}"/>` : ''}<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${ct}</Types>` },
+                { n: '_rels/.rels', d: `${H}<Relationships xmlns="${RL}"><Relationship Id="rId1" Type="${OD}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+                { n: 'xl/workbook.xml', d: `${H}<workbook xmlns="${NS}" xmlns:r="${OD}"><sheets>${nombres.map((n, i) => `<sheet name="${X(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+                { n: 'xl/_rels/workbook.xml.rels', d: `${H}<Relationships xmlns="${RL}">${partes.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${OD}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${partes.length + 1}" Type="${OD}/styles" Target="styles.xml"/></Relationships>` },
+                { n: 'xl/styles.xml', d: p0.styles }
+            ];
+            partes.forEach((p, i) => { files.push({ n: `xl/worksheets/sheet${i + 1}.xml`, d: p.sheet }); p.files.forEach(x => files.push(x)) });
+            if (img) files.push({ n: 'xl/media/image1.' + ext, d: img.img.b });
+            return zipear(files)
+        }
+        function aXLSX(f) { bajar(paqueteXLSX([f]), nombreArch(f) + '.xlsx') }
+        function aXLSXTodos() {
+            try { bajar(paqueteXLSX(S.forms), 'Talento_Humano_Todos_los_formatos_y_modelos.xlsx') }
+            catch (e) { console.error(e); alert('No se pudo generar el libro de Excel: ' + (e && e.message || e)) }
+        }
+/* --- Exportación a Word (.docx) con Caja de Calidad --- */
+function docxCuerpo(f, st) {
+    const m = M(), cc = m && m.cajaCalidad, isMD = f.code.startsWith('TH-MD'), md = isMD && !(m && m.incluirModelos), it = md ? [] : cajaItems(f);
+    const mg2 = mg(), tw = mm => Math.round(mm / 25.4 * 1440), W = 12240 - tw(mg2.l) - tw(mg2.r), PRIw = '2B4ACB';
+    const E = t => String(t ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const run = (t, o = {}) => String(t ?? '').split('\n').map((l, i) => `<w:r><w:rPr><w:rFonts w:ascii="${o.f || 'Calibri'}" w:hAnsi="${o.f || 'Calibri'}"/>${o.b ? '<w:b/>' : ''}<w:color w:val="${o.c || '000000'}"/><w:sz w:val="${(o.sz || 10) * 2}"/></w:rPr>${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${E(l)}</w:t></w:r>`).join('');
+    const par = (runs, o = {}) => `<w:p><w:pPr><w:spacing w:before="${o.sb || 0}" w:after="${o.sa ?? 0}"/>${o.keep ? '<w:keepNext/>' : ''}${o.jc ? `<w:jc w:val="${o.jc}"/>` : ''}${o.bd ? `<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="2" w:color="${PRIw}"/></w:pBdr>` : ''}</w:pPr>${runs}</w:p>`;
+    const bds = c => ['top', 'left', 'bottom', 'right'].map(s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="${c}"/>`).join('');
+    const tc = (w, content, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span > 1 ? `<w:gridSpan w:val="${o.span}"/>` : ''}${o.vm ? (o.vm == 'restart' ? '<w:vMerge w:val="restart"/>' : '<w:vMerge/>') : ''}<w:tcBorders>${bds(o.bc || 'BFBFBF')}</w:tcBorders>${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}<w:tcMar><w:top w:w="50" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tcMar><w:vAlign w:val="${o.va || 'top'}"/></w:tcPr>${content}</w:tc>`;
+    const tbl = (ws, rows, ctr) => `<w:tbl><w:tblPr><w:tblW w:w="${ws.reduce((a, b) => a + b, 0)}" w:type="dxa"/>${ctr ? '<w:jc w:val="center"/>' : ''}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${ws.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.join('')}</w:tbl>`;
+    let out = '';
+    /* Caja de calidad */
+    const O = cajaOpc(cc), kN = it.length, fil = !md && O.inFil, NR = fil ? (O.dv && kN % 2 ? 2 * kN : (kN || 1)) : (O.dv ? 2 : 1), bc = O.borde || 'BFBFBF';
+    const fr = fracZonas(cc && cc.columnas, md), Wb = W - tw(redMM(cc)), ws0 = fr.map(x => Math.round(x * Wb)); ws0[ws0.length - 1] += Wb - ws0.reduce((a, b) => a + b, 0);
+    const mostrarEmp = !(cc && cc.mostrarEmpresa === false), UP = t => O.ceMay ? String(t).toUpperCase() : String(t), fc = { f: O.ceF || undefined, c: O.ceC || PRIw };
+    let logo;
+    const img = imgInfo(S.logo);
+    if (img) { const hMax = O.alto ? O.alto / 25.4 * 96 - 12 : 78, k = Math.min((ws0[0] / 1440 * 96 - 16) / img.w, hMax / img.h, 1), cx = Math.round(img.w * k * 9525), cy = Math.round(img.h * k * 9525), id = st.id++; logo = par(`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Logo ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Logo"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`, { jc: 'center' }); st.img = img }
+    else logo = par(run('LOGO', { b: 1, sz: 9, c: '64748B' }), { jc: 'center' });
+    const pEmp = par(run(UP(S.empresa), { b: 1, sz: O.ceT || 12, ...fc }), { jc: 'center', sa: O.dv ? 0 : 40 }), pTit = par(run(UP(cv(String(f.title))), { b: 1, sz: O.ceT || 14, ...fc }), { jc: 'center' }), pSub = f.sub && O.ceSub ? par(run(cv(String(f.sub)), { sz: 10, c: '64748B', f: O.ceF || undefined }), { jc: 'center', sb: 40 }) : '';
+    const pItem = x => par((x.et ? run(x.et + ':', { b: 1, sz: O.inT || 10, c: O.inC || '1E293B', f: O.inF || undefined }) + run(' ') : '') + run(x.v, { sz: O.inT || 10, c: O.inC || '334155', f: O.inF || undefined }), { sa: 20 });
+    const zs = [[{ r1: 0, r2: NR - 1, x: logo }], O.dv ? [{ r1: 0, r2: NR / 2 - 1, x: mostrarEmp ? pEmp : par('') }, { r1: NR / 2, r2: NR - 1, x: pTit + pSub }] : [{ r1: 0, r2: NR - 1, x: (mostrarEmp ? pEmp : '') + pTit + pSub }]];
+    if (!md) zs.push(fil ? it.map((x, i) => ({ r1: i * NR / kN, r2: (i + 1) * NR / kN - 1, x: pItem(x), fill: 'FFFFFF' })) : [{ r1: 0, r2: NR - 1, x: it.map(pItem).join(''), fill: 'FFFFFF' }]);
+    const hAlto = O.alto ? Math.round(O.alto / 25.4 * 1440 / NR) : 0;
+    const filasCaja = Array.from({ length: NR }, (_, r) => `<w:tr><w:trPr><w:cantSplit/>${hAlto ? `<w:trHeight w:val="${hAlto}" w:hRule="exact"/>` : `<w:trHeight w:val="${Math.round(1100 / NR)}" w:hRule="atLeast"/>`}</w:trPr>${zs.map((z, c) => { const q = z.find(t => r >= t.r1 && r <= t.r2), sp = q.r2 > q.r1; return tc(ws0[c], r == q.r1 ? q.x : par(''), { va: 'center', fill: q.fill, vm: sp ? (r == q.r1 ? 'restart' : 'cont') : '', bc }) }).join('')}</w:tr>`);
+    out += tbl(ws0, filasCaja, redMM(cc) > 0) + par('', { sa: 120 });
+    /* Cuerpo */
+    const body = docRows(f, true); let i = 0;
+    while (i < body.length) {
+        const row = body[i];
+        if (row.s == 'blank') { out += par('', { sa: 60 }); i++; continue }
+        if (row.s == 'sec') { out += par(run(row.v[0], { b: 1, sz: 11, c: PRIw }), { sb: 80, sa: 80, keep: 1, bd: 1 }); i++; continue }
+        if (row.s == 'p') { out += par(run(row.v[0], { sz: 10 }), { sa: 80 }); i++; continue }
+        const blk = []; while (i < body.length && !['blank', 'sec', 'p'].includes(body[i].s)) blk.push(body[i++]);
+        const k = Math.max(...blk.map(r => r.v.length)), pes = Array.from({ length: k }, (_, c) => Math.max(6, Math.min(50, blk.reduce((a, b) => Math.max(a, String(b.v[c] ?? '').split('\n').reduce((x, y) => Math.max(x, y.length), 0)), 0) + 2))), sp = pes.reduce((a, b) => a + b, 0);
+        const esCC = blk[0].s == 'cth', cv2 = k == 2 && blk[0].v[0] == 'Campo', ws = esCC ? Array.from({ length: k }, () => Math.floor(W / k)) : cv2 ? [Math.floor(W * 0.38), W - Math.floor(W * 0.38)] : pes.map(p => Math.floor(W * p / sp)); ws[k - 1] += W - ws.reduce((a, b) => a + b, 0);
+        out += tbl(ws, blk.map(r => { const n = r.v.length, es = (m && m.controlCambios && m.controlCambios.estilo) || {}, c = r.v.map((v, j) => tc(j == n - 1 ? ws.slice(j).reduce((a, b) => a + b, 0) : ws[j], par(run(v, { b: r.s != 'td' && r.s != 'ctd', sz: 10, c: r.s == 'cth' ? 'FFFFFF' : undefined }), { jc: r.s == 'cth' ? 'center' : undefined }), { span: j == n - 1 ? k - j : 1, bc: r.s == 'cth' || r.s == 'ctd' ? hexC(es.borde, '000000') : undefined, fill: r.s == 'th' ? 'D9E2F3' : r.s == 'sum' ? 'F2F2F2' : r.s == 'cth' ? hexC(es.encabezadoFondo, '1F4E79') : r.s == 'ctd' ? hexC(es.cuerpoFondo, 'EAF1F8') : '' })); return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${c.join('')}</w:tr>` })) + par('', { sa: 40 })
+    }
+    return out
+}
+function paqueteDOCX(fs) {
+    const st = { id: 1, img: null }, H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', mg2 = mg(), tw = mm => Math.round(mm / 25.4 * 1440);
+    const partes = fs.map((f, i) => (i ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : '') + docxCuerpo(f, st));
+    const ext = st.img ? (st.img.ext == 'png' ? 'png' : 'jpeg') : '';
+    const NSW = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
+    const doc = `${H}<w:document ${NSW}><w:body>${partes.join('')}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="${tw(mg2.t)}" w:right="${tw(mg2.r)}" w:bottom="${tw(mg2.b)}" w:left="${tw(mg2.l)}" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+    const RL = 'http://schemas.openxmlformats.org/package/2006/relationships', OD = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const blob = zipear([
+        { n: '[Content_Types].xml', d: `${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${ext ? `<Default Extension="${ext}" ContentType="image/${ext}"/>` : ''}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>` },
+        { n: '_rels/.rels', d: `${H}<Relationships xmlns="${RL}"><Relationship Id="rId1" Type="${OD}/officeDocument" Target="word/document.xml"/></Relationships>` },
+        { n: 'word/_rels/document.xml.rels', d: `${H}<Relationships xmlns="${RL}"><Relationship Id="rIdStyles" Type="${OD}/styles" Target="styles.xml"/>${ext ? `<Relationship Id="rIdLogo" Type="${OD}/image" Target="media/image1.${ext}"/>` : ''}</Relationships>` },
+        { n: 'word/styles.xml', d: `${H}<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="20"/><w:lang w:val="es-CO"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="252" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>` },
+        { n: 'word/document.xml', d: doc },
+        ...(ext ? [{ n: 'word/media/image1.' + ext, d: st.img.b }] : [])
+    ]);
+    return new Blob([blob], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+}
+function aWord(f) { try { bajar(paqueteDOCX([f]), nombreArch(f) + '.docx') } catch (e) { console.error(e); alert('No se pudo generar el documento de Word: ' + (e && e.message || e)) } }
+function aWordTodos() { try { bajar(paqueteDOCX(S.forms), 'Talento_Humano_Todos_los_formatos_y_modelos.docx') } catch (e) { console.error(e); alert('No se pudo generar el documento de Word: ' + (e && e.message || e)) } }
+
+        const dtools = (f, n) => `<div class="dtools noprint">${btn('✨ Ejemplo', () => { cur = n; cargarEjemplo() }, 'ex')}${f.exBak ? btn('↩ Deshacer ejemplo', () => { cur = n; deshacerEjemplo() }, '') : ''}${btn('📊 Exportar a Excel', () => aXLSX(S.forms[n]), '')}${btn('📝 Exportar a Word', () => aWord(S.forms[n]), '')}</div>`;
         function render() {
             R = []; A = []; CL = []; const sh = S.shared;
             $('side').innerHTML = `<h1>📋 Talento Humano<br><span style="font-weight:400;font-size:12px;color:#8fa3d9">${S.forms.filter(f => !f.code.startsWith('TH-MD')).length} formatos y ${S.forms.filter(f => f.code.startsWith('TH-MD')).length} modelos interactivos</span></h1>
@@ -1247,12 +1857,12 @@
  <details><summary style="cursor:pointer;font-size:12px;color:#8fa3d9;font-weight:600;margin-bottom:8px">Aspirante / Trabajador (se replica en los formatos)</summary>
  ${[['nombre', 'Nombre completo'], ['cc', 'Cédula'], ['cargo', 'Cargo'], ['area', 'Área'], ['jefe', 'Jefe inmediato']].map(([k, l]) => `<label>${l}${inp('tx', sh, k, { b: k, side: 1 })}</label>`).join('')}
  <label>Fecha de ingreso${inp('dt', sh, 'ingreso', { b: 'ingreso' })}</label></details>
- <div class="nav">${[...new Set(S.forms.map(f => f.cat))].map(c => `<h4>${esc(c)}</h4>` + S.forms.map((f, n) => f.cat == c ? btn(`<small>${esc(f.code.replace('FR-', ''))}</small>${esc(f.short)}`, () => { cur = n; render() }, n == cur ? 'on' : '') : '').join('')).join('')}</div>
+ <div class="nav">${[...new Set(S.forms.map(f => f.cat))].map(c => `<h4>${esc(c)}</h4>` + S.forms.map((f, n) => f.cat == c ? btn(`<small>${esc(M() ? codeShow(f) : f.code.replace('FR-', ''))}</small>${esc(f.short)}`, () => { cur = n; render() }, n == cur ? 'on' : '') : '').join('')).join('')}</div>
  <div class="tools">${btn(edit ? 'Listo' : 'Personalizar', () => { edit = !edit; render() }, 'btn ' + (edit ? 'on' : ''))}${btn('Imprimir', () => print(), 'btn p')}
- ${btn('Imprimir todo', () => { document.body.classList.add('pall'); print() }, 'btn')}${btn('Limpiar formato', clr, 'btn')}${btn('Exportar', exp, 'btn')}${btn('Importar', () => $('imp').click(), 'btn')}${btn('Restablecer', () => { if (confirm('Se borrarán todos los cambios y datos.')) { S = init(); save(); render() } }, 'btn')}</div>
- ${edit ? '<p style="font-size:12px;color:#f5b82e">Modo personalizar: renombre títulos y etiquetas, cambie opciones, agregue o quite campos y filas.</p>' : ''}`;
-            $('main').innerHTML = S.forms.map((f, n) => { f.pag = f.pag || '1 de 1'; const isMD = f.code && f.code.startsWith('TH-MD'); const hdr = isMD ? `<header class="sh sh-md">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2><p>${ed(f, 'sub')}</p></div></header>` : `<header class="sh">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2><p>${ed(f, 'sub')}</p></div><div class="sh-info"><b>Código:</b> ${ed(f, 'code')}<br><b>Versión:</b> ${ed(S, 'ver')}<br><b>Fecha de emisión:</b> ${ed(S, 'fecha')}<br><b>Página:</b> ${ed(f, 'pag')}</div></header>`; return `<section class="sheet${n == cur ? ' on' : ''}">${hdr}${f.secs.map(sec).join('')}${renderSigs(f.sig)}</section>` }).join('');
-            calc(); flt(); fit()
+ ${btn('Imprimir todo', () => { document.body.classList.add('pall'); print() }, 'btn')}${btn('📊 Exportar todo a Excel', aXLSXTodos, 'btn')}${btn('📝 Exportar todo a Word', aWordTodos, 'btn')}${btn('Limpiar formato', clr, 'btn')}${btn('Exportar', exp, 'btn')}${btn('Importar', () => $('imp').click(), 'btn')}${btn('Restablecer', () => { if (confirm('Se borrarán todos los cambios y datos.')) { S = init(); save(); render() } }, 'btn')}</div>
+ ${edit ? '<p style="font-size:12px;color:#f5b82e">Modo personalizar: renombre títulos y etiquetas, cambie opciones, agregue o quite campos y filas.</p>' + mgPanel() + modelPanel() : ''}`;
+            $('main').innerHTML = S.forms.map((f, n) => { f.pag = f.pag || '1 de 1'; const isMD = f.code && f.code.startsWith('TH-MD'); const mm = M(), hdr = (isMD && !(mm && mm.incluirModelos)) ? `<header class="sh sh-md">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2><p>${ed(f, 'sub')}</p></div></header>` : `<header class="sh">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2><p>${ed(f, 'sub')}</p></div>${infoHTML(f)}</header>`; return `<section class="sheet${n == cur ? ' on' : ''}">${dtools(f, n)}${hdr}${f.secs.map(sec).join('')}${ccBlock(f, 'antes')}${renderSigs(f.sig)}${ccBlock(f, 'despues')}</section>` }).join('');
+            calc(); flt(); fit(); applyMargins(); applyModelStyle()
         }
         function exp() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' })); a.download = 'formatos_talento_humano.json'; a.click() }
         document.addEventListener('input', e => {
@@ -1283,7 +1893,7 @@
         document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) A[b.dataset.act]() });
         $('imp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(x => { try { const s = mig(JSON.parse(x)); if (!OK(s)) throw 0; S = s; save(); render() } catch (_) { alert('El archivo no es un respaldo válido de este kit de formatos.') } }) };
         document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('au')) e.preventDefault() });
-        addEventListener('resize', fit); addEventListener('load', fit); onbeforeprint = fit;
+        addEventListener('resize', fit); addEventListener('load', fit); onbeforeprint = () => { applyMargins(); fit() };
         onafterprint = () => document.body.classList.remove('pall');
         render();
     </script>

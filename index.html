@@ -1051,8 +1051,8 @@
                     s.forms.splice(s.forms.findIndex(item => item.code == 'TH-FR-22') + 1, 0, form);
                 }
             }
-            if (s.forms[2] && s.forms[2].secs && s.forms[2].secs[3] && s.forms[2].secs[3].k == 'f') s.forms[2].secs[3] = n[2].secs[3];
-            if (s.forms[3] && s.forms[3].secs && s.forms[3].secs[1] && s.forms[3].secs[1].k == 't') s.forms[3].secs[1] = n[3].secs[1];
+            if (s.forms[2] && s.forms[2].secs) { const o = s.forms[2].secs.filter(x => !x.u); if (o[3] && o[3].k == 'f') s.forms[2].secs[s.forms[2].secs.indexOf(o[3])] = n[2].secs[3] }
+            if (s.forms[3] && s.forms[3].secs) { const o = s.forms[3].secs.filter(x => !x.u); if (o[1] && o[1].k == 't') s.forms[3].secs[s.forms[3].secs.indexOf(o[1])] = n[3].secs[1] }
             return s
         }, OK = s => s && Array.isArray(s.forms) && s.id == 'kit33' && s.forms.some(form => form.code == 'TH-FR-23'), TY = { tx: 'Texto', dt: 'Fecha', nu: 'Número', dl: 'Fecha y hora', em: 'Correo', ta: 'Párrafo', se: 'Lista', ra: 'Opción única', mu: 'Varias opciones', ck: 'Casilla' };
         const CASES = [{ n: 'Caso A · Auxiliar Logístico (operativo)', p: { cargo: 'Auxiliar Logístico', area: 'Operaciones', contrato: 'Fijo', educ: 'Bachiller', exp: '6 meses en bodega o logística' } }, { n: 'Caso B · Analista Contable (táctico)', p: { cargo: 'Analista Contable', area: 'Finanzas', contrato: 'Indefinido', educ: 'Profesional en Contaduría', exp: '2 años en cargos contables' } }, { n: 'Caso C · Coordinador de Área (estratégico)', p: { cargo: 'Coordinador de Área', area: 'Gestión Humana', contrato: 'Indefinido', educ: 'Especialista', exp: '5 años, 2 liderando equipos' } }];
@@ -1222,13 +1222,17 @@
             const id = CL.push(s) - 1;
             return `<table><thead><tr>${s.c.map(c => `<th style="width:${c.w || 'auto'}">${ed(c, 'l')}</th>`).join('')}<th class="noprint x"></th></tr></thead><tbody>${s.r.map((r, i) => `<tr>${s.c.map((c, j) => `<td>${c.t == 'x' ? ed(r, c.k, 1) : c.t == 'f' ? `<span class="fx" data-t="${id}" data-r="${i}" data-k="${j}"></span>` : inp(c.t, r, c.k, c)}</td>`).join('')}<td class="noprint x">${btn('✕', () => { s.r.splice(i, 1); render() })}</td></tr>`).join('')}</tbody></table><div class="add noprint">${btn('+ Fila', () => { s.r.push({}); render() })}${s.addc ? btn('+ Columna', () => { let n = s.c.length, k = 'c' + n; while (s.c.some(c => c.k == k)) k = 'c' + (++n); s.c.push({ k, l: 'Candidato ' + n, t: 'tx' }); if (s.avgc) s.avgc.push(k); render() }) + btn('− Columna', () => { if (s.c.length <= 2) return; if (!confirm('¿Eliminar la última columna y sus datos?')) return; const c = s.c.pop(); s.r.forEach(r => delete r[c.k]); if (s.avgc) s.avgc = s.avgc.filter(x => x != c.k); render() }) : ''}<span class="calc" id="c${id}"></span></div>`
         }
-        function sec(s) {
+        function sec(s, i, f) {
             let h = `<h3>${ed(s, 't')}</h3>`;
             if (s.k == 'f') h += `<div class="grid">${s.f.map((d, q) => fld(s, d, q)).join('')}</div>` + (edit ? addF(s) : '');
             if (s.k == 't') h += tbl(s);
             if (s.k == 'd') h += s.p.map((x, i) => `<div class="dp">${ed(s.p, i, 1)}${edit ? `<span class="noprint x2">${btn('✕', () => { s.p.splice(i, 1); render() })}</span>` : ''}</div>`).join('') + `<div class="add noprint">${btn('+ Párrafo', () => { s.p.push(''); render() })}${btn('Rellenar con datos del colaborador', () => fillDoc(s))}</div>`;
             if (s.k == 'n') h += `<ul class="note">${s.l.map((x, q) => `<li>${ed(s.l, q, 1)}</li>`).join('')}</ul>`;
+            if (s.u && edit && f) h += `<div class="add noprint">${btn('✕ Quitar este título', () => { f.secs.splice(f.secs.indexOf(s), 1); save(); render() })}</div>`;
             return `<div class="sec">${h}</div>`
+        }
+        function addTit(f, i) {
+            return edit ? `<div class="add noprint">${btn('+ Título', () => { f.secs.splice(i, 0, { k: 'f', t: 'Nuevo título', f: [], u: 1 }); save(); render() })}</div>` : ''
         }
         const num = v => +String(v ?? '').replace(/[^\d-]/g, '') || 0, mo = n => '$' + n.toLocaleString('es-CO');
         function fillDoc(s) {
@@ -1702,8 +1706,10 @@
             if (!confirm('¿Cargar el ejemplo en este formato? Se reemplazarán los datos que haya escrito aquí (puede deshacerlo con «Deshacer ejemplo»).')) return;
             if (!f.exBak) f.exBak = { secs: JSON.stringify(f.secs), sh: {} };
             const sh = S.shared, per = ejPersona(), mapa = ejMapa();
+            let oi = -1;
             f.secs.forEach((s, i) => {
-                const e = ex[i];
+                if (s.u) return;
+                const e = ex[++oi];
                 if (s.k == 'f') s.f.forEach((d, j) => {
                     if (d.b) { if (!sh[d.b] && per[d.b]) { f.exBak.sh[d.b] = 1; sh[d.b] = per[d.b] } return }
                     d.v = d.t == 'mu' ? [] : '';
@@ -1744,7 +1750,7 @@
             const bloqueCC = () => { put([f.ccS.t], 'sec'); tabla(f.ccS, cc && cc.estilo); put([], 'blank') };
             f.secs.forEach(s => {
                 put([s.t], 'sec');
-                if (s.k == 'f') { put(['Campo', 'Valor'], 'th'); s.f.forEach(d => put([d.l, fv(d)])) }
+                if (s.k == 'f') { if (s.f.length) put(['Campo', 'Valor'], 'th'); s.f.forEach(d => put([d.l, fv(d)])) }
                 if (s.k == 't') tabla(s);
                 if (s.k == 'd') s.p.forEach(t => put([t], 'p'));
                 if (s.k == 'n') s.l.forEach(t => put([t], 'p'));
@@ -1965,7 +1971,7 @@ function aWordTodos() { try { bajar(paqueteDOCX(S.forms), 'Talento_Humano_Todos_
  ${btn('Imprimir todo', () => { document.body.classList.add('pall'); print() }, 'btn')}${btn('📊 Exportar todo a Excel', aXLSXTodos, 'btn')}${btn('📝 Exportar todo a Word', aWordTodos, 'btn')}${btn('Limpiar formato', clr, 'btn')}${btn('Exportar', exp, 'btn')}${btn('Importar', () => $('imp').click(), 'btn')}${btn('Restablecer', () => { if (confirm('Se borrarán todos los cambios y datos.')) { S = init(); save(); render() } }, 'btn')}</div>
  ${edit ? '<p style="font-size:12px;color:#f5b82e">Modo personalizar: renombre títulos y etiquetas, cambie opciones, agregue o quite campos y filas.</p>' + mgPanel() + modelPanel() : ''}
  ${colorOpen ? themePanel() : ''}`;
-            $('main').innerHTML = S.forms.map((f, n) => { f.pag = f.pag || '1 de 1'; const isMD = f.code && f.code.startsWith('TH-MD'); const mm = M(), hdr = (isMD && !(mm && mm.incluirModelos)) ? `<header class="sh sh-md">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2><p>${ed(f, 'sub')}</p></div></header>` : `<header class="sh">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2><p>${ed(f, 'sub')}</p></div>${infoHTML(f)}</header>`; return `<section class="sheet${n == cur ? ' on' : ''}">${dtools(f, n)}${hdr}${f.secs.map(sec).join('')}${ccBlock(f, 'antes')}${renderSigs(f.sig)}${ccBlock(f, 'despues')}</section>` }).join('');
+            $('main').innerHTML = S.forms.map((f, n) => { f.pag = f.pag || '1 de 1'; const isMD = f.code && f.code.startsWith('TH-MD'); const mm = M(), hdr = (isMD && !(mm && mm.incluirModelos)) ? `<header class="sh sh-md">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2><p>${ed(f, 'sub')}</p></div></header>` : `<header class="sh">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2><p>${ed(f, 'sub')}</p></div>${infoHTML(f)}</header>`; return `<section class="sheet${n == cur ? ' on' : ''}">${dtools(f, n)}${hdr}${f.secs.map((s, i) => addTit(f, i) + sec(s, i, f)).join('')}${addTit(f, f.secs.length)}${ccBlock(f, 'antes')}${renderSigs(f.sig)}${ccBlock(f, 'despues')}</section>` }).join('');
             calc(); flt(); fit(); applyMargins(); applyModelStyle(); applyTheme()
         }
         function exp() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' })); a.download = 'formatos_talento_humano.json'; a.click() }

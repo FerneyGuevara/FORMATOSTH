@@ -1008,6 +1008,18 @@
         .dtools button{border:1px solid var(--pri);background:#fff;color:var(--pri);border-radius:6px;padding:6px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
         .dtools button:hover{background:var(--soft)}
         .dtools button.ex{background:var(--pri);color:#fff}
+        .sheet.land{max-width:1200px}
+        .sh-info .ci{text-align:justify !important;text-justify:inter-word;white-space:normal !important;word-break:normal !important;overflow-wrap:normal !important;hyphens:none !important;-webkit-hyphens:none !important;min-width:0}
+        .sh-info .ci b{flex:none;white-space:nowrap !important}
+        .pv{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.88);display:flex;flex-direction:column}
+        .pv-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid #dbe1ea}
+        .pv-bar b{font-size:13px;color:#0f172a;margin-right:auto}
+        .pv-bar button{border:1px solid var(--pri);background:#fff;color:var(--pri);border-radius:6px;padding:6px 11px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+        .pv-bar button.on,.pv-bar button.go{background:var(--pri);color:#fff}
+        .pv-bar span{font-size:12px;color:#475569;min-width:44px;text-align:center}
+        .pv-body{flex:1;overflow:auto;padding:16px;text-align:center}
+        .pv-body iframe{border:0;background:transparent;display:inline-block;vertical-align:top;max-width:none}
+        .pv-note{font-size:11px;color:#cbd5e1;margin-top:8px}
     </style>
     <style id="themeBase">
         .thp{margin-top:10px;padding:10px;border:1px solid #3a4a7a;border-radius:10px}
@@ -1218,9 +1230,32 @@
             return `<div class="fd${d.full ? ' full' : ''}"><label><span>${ed(d, 'l')}</span>${tools}</label>${inp(d.t, o, k, d)}</div>`
         }
         function addF(s) { const id = 'n' + A.length; return `<div class="add noprint"><select id="${id}">${Object.entries(TY).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>${btn('+ Campo', () => { const t = $(id).value, d = { l: 'Nuevo campo', t, v: '' }; if (['se', 'ra', 'mu'].includes(t)) d.o = ['Opción 1', 'Opción 2']; if (t == 'mu') d.v = []; if (t == 'ta') d.full = 1; s.f.push(d); render() })}</div>` }
+        /* ===== Columnas: agregar / quitar en TODAS las tablas de formatos y modelos ===== */
+        const colUsed = (s, k) => s.avg == k || s.prog == k || (s.tot && (k == 'b' || k == 'c')) || s.c.some(c => c.t == 'f' && (c.f || []).includes(k));
+        function addCol(s) {
+            const def = s.addc ? 'Candidato ' + s.c.length : 'Columna ' + (s.c.length + 1), r = prompt('Nombre de la nueva columna', def);
+            if (r == null) return;
+            let n = s.c.length, k = 'c' + n; while (s.c.some(c => c.k == k)) k = 'c' + (++n);
+            s.c.push({ k, l: r.trim() || def, t: 'tx' });
+            if (s.avgc) s.avgc.push(k);
+            save(); render()
+        }
+        function delCol(s) {
+            if (s.c.length <= 1) { alert('La tabla debe conservar al menos una columna.'); return }
+            const r = prompt('¿Qué columna desea eliminar? Escriba su número:\n\n' + s.c.map((c, i) => (i + 1) + '. ' + c.l).join('\n'), String(s.c.length));
+            if (r == null) return;
+            const i = parseInt(r, 10) - 1;
+            if (!(i >= 0 && i < s.c.length)) { alert('Número de columna no válido.'); return }
+            const c = s.c[i];
+            if (colUsed(s, c.k)) { alert('La columna «' + c.l + '» se usa en un cálculo (promedio, avance, total o fórmula) y no se puede eliminar.'); return }
+            if (!confirm('¿Eliminar la columna «' + c.l + '» y sus datos?')) return;
+            s.c.splice(i, 1); s.r.forEach(row => delete row[c.k]);
+            if (s.avgc) s.avgc = s.avgc.filter(x => x != c.k);
+            save(); render()
+        }
         function tbl(s) {
             const id = CL.push(s) - 1;
-            return `<table><thead><tr>${s.c.map(c => `<th style="width:${c.w || 'auto'}">${ed(c, 'l')}</th>`).join('')}<th class="noprint x"></th></tr></thead><tbody>${s.r.map((r, i) => `<tr>${s.c.map((c, j) => `<td>${c.t == 'x' ? ed(r, c.k, 1) : c.t == 'f' ? `<span class="fx" data-t="${id}" data-r="${i}" data-k="${j}"></span>` : inp(c.t, r, c.k, c)}</td>`).join('')}<td class="noprint x">${btn('✕', () => { s.r.splice(i, 1); render() })}</td></tr>`).join('')}</tbody></table><div class="add noprint">${btn('+ Fila', () => { s.r.push({}); render() })}${s.addc ? btn('+ Columna', () => { let n = s.c.length, k = 'c' + n; while (s.c.some(c => c.k == k)) k = 'c' + (++n); s.c.push({ k, l: 'Candidato ' + n, t: 'tx' }); if (s.avgc) s.avgc.push(k); render() }) + btn('− Columna', () => { if (s.c.length <= 2) return; if (!confirm('¿Eliminar la última columna y sus datos?')) return; const c = s.c.pop(); s.r.forEach(r => delete r[c.k]); if (s.avgc) s.avgc = s.avgc.filter(x => x != c.k); render() }) : ''}<span class="calc" id="c${id}"></span></div>`
+            return `<table><thead><tr>${s.c.map(c => `<th style="width:${c.w || 'auto'}">${ed(c, 'l')}</th>`).join('')}<th class="noprint x"></th></tr></thead><tbody>${s.r.map((r, i) => `<tr>${s.c.map((c, j) => `<td>${c.t == 'x' ? ed(r, c.k, 1) : c.t == 'f' ? `<span class="fx" data-t="${id}" data-r="${i}" data-k="${j}"></span>` : inp(c.t, r, c.k, c)}</td>`).join('')}<td class="noprint x">${btn('✕', () => { s.r.splice(i, 1); render() })}</td></tr>`).join('')}</tbody></table><div class="add noprint">${btn('+ Fila', () => { s.r.push({}); render() })}${btn('+ Columna', () => addCol(s))}${btn('− Columna', () => delCol(s))}<span class="calc" id="c${id}"></span></div>`
         }
         function sec(s, i, f) {
             let h = `<h3>${ed(s, 't')}</h3>`;
@@ -1270,7 +1305,7 @@
         const MG0 = { t: 10, r: 12, b: 10, l: 12 }, MGK = { t: 'Superior', r: 'Derecho', b: 'Inferior', l: 'Izquierdo' };
         const mgNum = (v, d) => { v = parseFloat(String(v).replace(',', '.')); return isNaN(v) ? d : Math.min(40, Math.max(0, Math.round(v * 10) / 10)) };
         const mg = () => { const m = S.margins || {}; return { t: mgNum(m.t, MG0.t), r: mgNum(m.r, MG0.r), b: mgNum(m.b, MG0.b), l: mgNum(m.l, MG0.l) } };
-        function applyMargins() { const m = mg(), st = $('pageMargins'); if (st) st.textContent = `@media print{@page{size:letter portrait;margin:${m.t}mm ${m.r}mm ${m.b}mm ${m.l}mm}}` }
+        function applyMargins() { const m = mg(), st = $('pageMargins'); if (st) st.textContent = `@media print{@page{size:letter portrait;margin:${m.t}mm ${m.r}mm ${m.b}mm ${m.l}mm}@page land{size:letter landscape;margin:${m.t}mm ${m.r}mm ${m.b}mm ${m.l}mm}.sheet.land{page:land}}` }
         function setMg(o) { S.margins = Object.assign({}, MG0, o); save(); applyMargins(); render() }
         function mgPanel() {
             const m = mg(), nF = S.forms.filter(f => !f.code.startsWith('TH-MD')).length, nM = S.forms.length - nF;
@@ -1594,7 +1629,7 @@
         const hexC = (v, d) => /^#?[0-9a-fA-F]{6}$/.test(String(v || '')) ? String(v).replace('#', '').toUpperCase() : d;
         const fontC = v => String(v || '').replace(/[^\w ,'\-]/g, '').slice(0, 60);
         /* Opciones extra de la Caja de Calidad: alto, borde, centro{dividir,fuente,tamano,mayusculas,color,mostrarSubtitulo}, info{disposicion:'filas',fuente,tamano,color} */
-        const cajaOpc = cc => { const c = cc || {}, ce = c.centro || {}, inf = c.info || {}, sz = v => { v = parseFloat(v); return v > 0 ? Math.min(30, v) : 0 }; return { alto: Math.min(80, Math.max(0, mmDe(c.alto))), borde: hexC(c.borde, ''), dv: !!ce.dividir, ceF: fontC(ce.fuente), ceT: sz(ce.tamano), ceMay: !!ce.mayusculas, ceC: hexC(ce.color, ''), ceSub: ce.mostrarSubtitulo !== false, inF: fontC(inf.fuente), inT: sz(inf.tamano), inFil: inf.disposicion == 'filas', inC: hexC(inf.color, '') } };
+        const cajaOpc = cc => { const c = cc || {}, ce = c.centro || {}, inf = c.info || {}, sz = v => { v = parseFloat(v); return v > 0 ? Math.min(30, v) : 0 }; return { alto: Math.min(80, Math.max(0, mmDe(c.alto))), borde: hexC(c.borde, ''), dv: !!ce.dividir, ceF: fontC(ce.fuente), ceT: sz(ce.tamano), ceMay: !!ce.mayusculas, ceC: hexC(ce.color, ''), ceSub: false, inF: fontC(inf.fuente), inT: sz(inf.tamano), inFil: inf.disposicion == 'filas', inC: hexC(inf.color, '') } };
         function applyModelStyle() {
 
             const st = $('modelStyle'); if (!st) return; const m = M(), cc = m && m.cajaCalidad; let css = '';
@@ -1745,7 +1780,7 @@
                 if (s.prog) { const d = s.r.filter(r => r[s.prog] && (!s.pv || r[s.prog] == s.pv)).length; put(['Avance', `${d} de ${s.r.length} (${Math.round(d / (s.r.length || 1) * 100)} %)`], 'sum') }
                 if (s.tot) { const a = s.r.reduce((t, r) => t + num(r.b), 0), b = s.r.reduce((t, r) => t + num(r.c), 0); put(['Total asignado', a], 'sum'); put(['Total ejecutado', b], 'sum'); put(['Diferencia', a - b], 'sum') }
             };
-            if (!xl) { put([S.empresa], 'title'); put([f.title], 'title'); if (f.sub) put([f.sub], 'sub'); put(['Código', codigoDe(f)]); put(['Versión', S.ver]); put(['Fecha de emisión', S.fecha]); put(['Página', f.pag || '1 de 1']); put([], 'blank') }
+            if (!xl) { put([S.empresa], 'title'); put([f.title], 'title'); put(['Código', codigoDe(f)]); put(['Versión', S.ver]); put(['Fecha de emisión', S.fecha]); put(['Página', f.pag || '1 de 1']); put([], 'blank') }
             const cc = m && m.controlCambios, isMD = f.code.startsWith('TH-MD'), conCC = cc && cc.mostrar !== false && f.ccS && (!isMD || m.incluirModelos);
             const bloqueCC = () => { put([f.ccS.t], 'sec'); tabla(f.ccS, cc && cc.estilo); put([], 'blank') };
             f.secs.forEach(s => {
@@ -1826,7 +1861,7 @@
             const KO = Math.max(0, Math.min(6, Math.round(redMM(cc) / 2 / 9.6))), GB = GC - 2 * KO, fr = fracZonas(cc && cc.columnas, md), LC = Math.min(8, Math.max(2, Math.round(fr[0] * GB))), IC = md ? 0 : Math.min(8, Math.max(cuad ? 7 : 4, Math.round(fr[2] * GB))), CC = GB - LC - IC, cA0 = Math.floor(IC / 2);
             const wI = n => Math.max(1, n * CWX * 0.9), lnI = (x, w) => lineas((x.et ? x.et + ': ' : '') + x.v, w);
             const needs = md ? [0] : cuad ? Array.from({ length: R }, (_, q) => Math.max(2, ...[it[q * 2], it[q * 2 + 1]].map((x, k) => x ? lnI(x, wI(k ? IC - cA0 : cA0)) : 0)) * 14.5 + 8) : [it.reduce((a, x) => a + lnI(x, wI(IC)), 0) * 14.5 + 12];
-            const needC = (mostrarEmp ? 18 : 0) + 21 * lineas(cv(String(f.title)), CC * CWX * 0.8) + (f.sub ? 16 : 0) + 14, sumN = needs.reduce((a, b) => a + b, 0), total = O.alto ? O.alto * 72 / 25.4 : Math.max(70, needC, sumN), extra = (total - sumN) / R, rowH = nuevo ? total / R : needs[0] + extra;
+            const needC = (mostrarEmp ? 18 : 0) + 21 * lineas(cv(String(f.title)), CC * CWX * 0.8) + 0 + 14, sumN = needs.reduce((a, b) => a + b, 0), total = O.alto ? O.alto * 72 / 25.4 : Math.max(70, needC, sumN), extra = (total - sumN) / R, rowH = nuevo ? total / R : needs[0] + extra;
             if (nuevo) for (let q = 0; q < R; q++) hts[q] = total / R; else needs.forEach((n, q) => { hts[q] = n + extra }); hts[R] = 8;
             img = imgInfo(S.logo);
             zone(0, KO, R - 1, KO + LC - 1, O.borde ? 12 : img ? 8 : 9, img ? '' : { t: 'LOGO' });
@@ -1868,11 +1903,11 @@
                     { n: `xl/drawings/drawing${ix}.xml`, d: `${H}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>${E(ox - colR * cpx)}</xdr:colOff><xdr:row>${row2}</xdr:row><xdr:rowOff>${E(oy - row2 * rpx)}</xdr:rowOff></xdr:from><xdr:ext cx="${E(dw)}" cy="${E(dh)}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${OD}" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${E(dw)}" cy="${E(dh)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>` },
                     { n: `xl/drawings/_rels/drawing${ix}.xml.rels`, d: `${H}<Relationships xmlns="${RL}"><Relationship Id="rId1" Type="${OD}/image" Target="../media/image1.${img.ext == 'png' ? 'png' : 'jpeg'}"/></Relationships>` })
             }
-            const sheet = `${H}<worksheet xmlns="${NS}" xmlns:r="${OD}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><cols><col min="1" max="${GC}" width="${CWX.toFixed(2)}" customWidth="1"/></cols><sheetData>${xml}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map(x => `<mergeCell ref="${x}"/>`).join('')}</mergeCells>` : ''}<pageMargins left="${pm('l')}" right="${pm('r')}" top="${pm('t')}" bottom="${pm('b')}" header="0.3" footer="0.3"/><pageSetup paperSize="1" orientation="portrait" fitToWidth="1" fitToHeight="0"/>${drawing}</worksheet>`;
+            const sheet = `${H}<worksheet xmlns="${NS}" xmlns:r="${OD}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><cols><col min="1" max="${GC}" width="${CWX.toFixed(2)}" customWidth="1"/></cols><sheetData>${xml}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map(x => `<mergeCell ref="${x}"/>`).join('')}</mergeCells>` : ''}<pageMargins left="${pm('l')}" right="${pm('r')}" top="${pm('t')}" bottom="${pm('b')}" header="0.3" footer="0.3"/><pageSetup paperSize="1" orientation="${f.orient == 'landscape' ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>${drawing}</worksheet>`;
             const bd = (st, c) => `<border><left style="${st}"><color rgb="${c}"/></left><right style="${st}"><color rgb="${c}"/></right><top style="${st}"><color rgb="${c}"/></top><bottom style="${st}"><color rgb="${c}"/></bottom><diagonal/></border>`;
             const fill = c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`;
             const xf = (font, fl, bo, al) => `<xf numFmtId="0" fontId="${font}" fillId="${fl}" borderId="${bo}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${al ? ` applyAlignment="1"><alignment ${al}/></xf>` : '/>'}`;
-            const styles = `${H}<styleSheet xmlns="${NS}"><fonts count="7"><font><sz val="11"/>${fcol()}<name val="Calibri"/></font><font><b/><sz val="11"/>${fcol()}<name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF${PRIx}"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="9"/><color rgb="FF${MUT}"/><name val="Calibri"/></font><font><b/><sz val="11"/>${THT ? `<color rgb="FF${THT}"/>` : fcol()}<name val="Calibri"/></font></fonts><fills count="10"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('FF' + thx('soft', 'D9E2F3'))}${fill('FF' + PRIx)}${fill('FFF2F2F2')}${fill('FF' + thx('sheetBg', 'FFFFFF'))}${fill('FFF8FAFC')}${fill('FF' + hexC(((m && m.controlCambios && m.controlCambios.estilo) || {}).encabezadoFondo, '1F4E79'))}${fill('FF' + hexC(((m && m.controlCambios && m.controlCambios.estilo) || {}).cuerpoFondo, 'EAF1F8'))}${fill('FF' + thx('fieldBg', thx('sheetBg', 'FFFFFF')))}</fills><borders count="5"><border><left/><right/><top/><bottom/><diagonal/></border>${bd('thin', 'FF' + thx('ln', 'BFBFBF'))}${bd('dashed', 'FF' + thx('sigLn', '94A3B8'))}${bd('thin', 'FF' + (O.borde || '000000'))}${bd('thin', 'FF' + hexC(((m && m.controlCambios && m.controlCambios.estilo) || {}).borde, '000000'))}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="16">${xf(0, 0, 0)}${xf(THT ? 6 : 1, 2, 1, 'vertical="center" wrapText="1"')}${xf(2, 0, 0)}${xf(3, 0, 0)}${xf(4, 3, 0)}${xf(0, FB, 1, 'vertical="top" wrapText="1"')}${xf(1, 4, 1, 'vertical="top" wrapText="1"')}${xf(0, FS, 0, 'vertical="top" wrapText="1"')}${xf(0, FS, 1, 'horizontal="center" vertical="center"')}${xf(5, 6, 2, 'horizontal="center" vertical="center"')}${xf(0, FS, 1, 'horizontal="center" vertical="center" wrapText="1"')}${xf(0, 5, 1, 'horizontal="left" vertical="center" wrapText="1" indent="1"')}${xf(0, FS, 3, 'horizontal="center" vertical="center" wrapText="1"')}${xf(0, FS, 3, 'horizontal="left" vertical="center" wrapText="1" indent="1"')}${xf(4, 7, 4, 'horizontal="center" vertical="center" wrapText="1"')}${xf(0, 8, 4, 'vertical="top" wrapText="1"')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+            const styles = `${H}<styleSheet xmlns="${NS}"><fonts count="7"><font><sz val="11"/>${fcol()}<name val="Calibri"/></font><font><b/><sz val="11"/>${fcol()}<name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF${PRIx}"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="9"/><color rgb="FF${MUT}"/><name val="Calibri"/></font><font><b/><sz val="11"/>${THT ? `<color rgb="FF${THT}"/>` : fcol()}<name val="Calibri"/></font></fonts><fills count="10"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('FF' + thx('soft', 'D9E2F3'))}${fill('FF' + PRIx)}${fill('FFF2F2F2')}${fill('FF' + thx('sheetBg', 'FFFFFF'))}${fill('FFF8FAFC')}${fill('FF' + hexC(((m && m.controlCambios && m.controlCambios.estilo) || {}).encabezadoFondo, '1F4E79'))}${fill('FF' + hexC(((m && m.controlCambios && m.controlCambios.estilo) || {}).cuerpoFondo, 'EAF1F8'))}${fill('FF' + thx('fieldBg', thx('sheetBg', 'FFFFFF')))}</fills><borders count="5"><border><left/><right/><top/><bottom/><diagonal/></border>${bd('thin', 'FF' + thx('ln', 'BFBFBF'))}${bd('dashed', 'FF' + thx('sigLn', '94A3B8'))}${bd('thin', 'FF' + (O.borde || '000000'))}${bd('thin', 'FF' + hexC(((m && m.controlCambios && m.controlCambios.estilo) || {}).borde, '000000'))}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="16">${xf(0, 0, 0)}${xf(THT ? 6 : 1, 2, 1, 'vertical="center" wrapText="1"')}${xf(2, 0, 0)}${xf(3, 0, 0)}${xf(4, 3, 0)}${xf(0, FB, 1, 'vertical="top" wrapText="1"')}${xf(1, 4, 1, 'vertical="top" wrapText="1"')}${xf(0, FS, 0, 'vertical="top" wrapText="1"')}${xf(0, FS, 1, 'horizontal="center" vertical="center"')}${xf(5, 6, 2, 'horizontal="center" vertical="center"')}${xf(0, FS, 1, 'horizontal="center" vertical="center" wrapText="1"')}${xf(0, 5, 1, 'horizontal="justify" vertical="center" wrapText="1"')}${xf(0, FS, 3, 'horizontal="center" vertical="center" wrapText="1"')}${xf(0, FS, 3, 'horizontal="justify" vertical="center" wrapText="1"')}${xf(4, 7, 4, 'horizontal="center" vertical="center" wrapText="1"')}${xf(0, 8, 4, 'vertical="top" wrapText="1"')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
             const nom = codigoDe(f).replace(/[\[\]:*?\/\\]/g, '-').slice(0, 31) || 'Formato';
             return { sheet, files, styles, nom, img, H, NS, RL, OD, X }
         }
@@ -1900,7 +1935,7 @@
 /* --- Exportación a Word (.docx) con Caja de Calidad --- */
 function docxCuerpo(f, st) {
     const m = M(), cc = m && m.cajaCalidad, isMD = f.code.startsWith('TH-MD'), md = isMD && !(m && m.incluirModelos), it = md ? [] : cajaItems(f);
-    const mg2 = mg(), tw = mm => Math.round(mm / 25.4 * 1440), W = 12240 - tw(mg2.l) - tw(mg2.r), PRIw = thx('pri', '2B4ACB'), BDw = thx('ln', 'BFBFBF'), SECw = thx('secLine', '2B4ACB'), INKw = thx('ink', '000000'), MUT = thx('mut', '64748B'), LBL = thx('lbl', '1E293B'), INKV = thx('ink', '334155'), THT = thx('thTx'), SOFTw = thx('soft', 'D9E2F3'), SHw = thx('sheetBg', 'FFFFFF'), TDw = thx('fieldBg', thx('sheetBg', ''));
+    const mg2 = mg(), tw = mm => Math.round(mm / 25.4 * 1440), W = (f.orient == 'landscape' ? 15840 : 12240) - tw(mg2.l) - tw(mg2.r), PRIw = thx('pri', '2B4ACB'), BDw = thx('ln', 'BFBFBF'), SECw = thx('secLine', '2B4ACB'), INKw = thx('ink', '000000'), MUT = thx('mut', '64748B'), LBL = thx('lbl', '1E293B'), INKV = thx('ink', '334155'), THT = thx('thTx'), SOFTw = thx('soft', 'D9E2F3'), SHw = thx('sheetBg', 'FFFFFF'), TDw = thx('fieldBg', thx('sheetBg', ''));
     const E = t => String(t ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const run = (t, o = {}) => String(t ?? '').split('\n').map((l, i) => `<w:r><w:rPr><w:rFonts w:ascii="${o.f || 'Calibri'}" w:hAnsi="${o.f || 'Calibri'}"/>${o.b ? '<w:b/>' : ''}<w:color w:val="${o.c || INKw}"/><w:sz w:val="${(o.sz || 10) * 2}"/></w:rPr>${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${E(l)}</w:t></w:r>`).join('');
     const par = (runs, o = {}) => `<w:p><w:pPr><w:spacing w:before="${o.sb || 0}" w:after="${o.sa ?? 0}"/>${o.keep ? '<w:keepNext/>' : ''}${o.jc ? `<w:jc w:val="${o.jc}"/>` : ''}${o.bd ? `<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="2" w:color="${SECw}"/></w:pBdr>` : ''}</w:pPr>${runs}</w:p>`;
@@ -1917,7 +1952,7 @@ function docxCuerpo(f, st) {
     if (img) { const hMax = O.alto ? O.alto / 25.4 * 96 - 12 : 78, k = Math.min((ws0[0] / 1440 * 96 - 16) / img.w, hMax / img.h, 1), cx = Math.round(img.w * k * 9525), cy = Math.round(img.h * k * 9525), id = st.id++; logo = par(`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Logo ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Logo"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`, { jc: 'center' }); st.img = img }
     else logo = par(run('LOGO', { b: 1, sz: 9, c: MUT }), { jc: 'center' });
     const pEmp = par(run(UP(S.empresa), { b: 1, sz: O.ceT || 12, ...fc }), { jc: 'center', sa: O.dv ? 0 : 40 }), pTit = par(run(UP(cv(String(f.title))), { b: 1, sz: O.ceT || 14, ...fc }), { jc: 'center' }), pSub = f.sub && O.ceSub ? par(run(cv(String(f.sub)), { sz: 10, c: MUT, f: O.ceF || undefined }), { jc: 'center', sb: 40 }) : '';
-    const pItem = x => par((x.et ? run(x.et + ':', { b: 1, sz: O.inT || 10, c: O.inC || LBL, f: O.inF || undefined }) + run(' ') : '') + run(x.v, { sz: O.inT || 10, c: O.inC || INKV, f: O.inF || undefined }), { sa: 20 });
+    const pItem = x => par((x.et ? run(x.et + ':', { b: 1, sz: O.inT || 10, c: O.inC || LBL, f: O.inF || undefined }) + run(' ') : '') + run(x.v, { sz: O.inT || 10, c: O.inC || INKV, f: O.inF || undefined }), { sa: 20, jc: 'both' });
     const zs = [[{ r1: 0, r2: NR - 1, x: logo }], O.dv ? [{ r1: 0, r2: NR / 2 - 1, x: mostrarEmp ? pEmp : par('') }, { r1: NR / 2, r2: NR - 1, x: pTit + pSub }] : [{ r1: 0, r2: NR - 1, x: (mostrarEmp ? pEmp : '') + pTit + pSub }]];
     if (!md) zs.push(fil ? it.map((x, i) => ({ r1: i * NR / kN, r2: (i + 1) * NR / kN - 1, x: pItem(x), fill: SHw })) : [{ r1: 0, r2: NR - 1, x: it.map(pItem).join(''), fill: SHw }]);
     const hAlto = O.alto ? Math.round(O.alto / 25.4 * 1440 / NR) : 0;
@@ -1939,10 +1974,11 @@ function docxCuerpo(f, st) {
 }
 function paqueteDOCX(fs) {
     const bgc = thx('sheetBg'), st = { id: 1, img: null }, H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', mg2 = mg(), tw = mm => Math.round(mm / 25.4 * 1440);
-    const partes = fs.map((f, i) => (i ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : '') + docxCuerpo(f, st));
+    const sp = f => { const L = f.orient == 'landscape'; return `<w:pgSz w:w="${L ? 15840 : 12240}" w:h="${L ? 12240 : 15840}"${L ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${tw(mg2.t)}" w:right="${tw(mg2.r)}" w:bottom="${tw(mg2.b)}" w:left="${tw(mg2.l)}" w:header="720" w:footer="720" w:gutter="0"/>` };
+    const partes = fs.map((f, i) => docxCuerpo(f, st) + (i < fs.length - 1 ? `<w:p><w:pPr><w:sectPr>${sp(f)}</w:sectPr></w:pPr></w:p>` : ''));
     const ext = st.img ? (st.img.ext == 'png' ? 'png' : 'jpeg') : '';
     const NSW = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
-    const doc = `${H}<w:document ${NSW}>${bgc ? `<w:background w:color="${bgc}"/>` : ''}<w:body>${partes.join('')}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="${tw(mg2.t)}" w:right="${tw(mg2.r)}" w:bottom="${tw(mg2.b)}" w:left="${tw(mg2.l)}" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+    const doc = `${H}<w:document ${NSW}>${bgc ? `<w:background w:color="${bgc}"/>` : ''}<w:body>${partes.join('')}<w:sectPr>${sp(fs[fs.length - 1])}</w:sectPr></w:body></w:document>`;
     const RL = 'http://schemas.openxmlformats.org/package/2006/relationships', OD = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
     const blob = zipear([
         { n: '[Content_Types].xml', d: `${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${ext ? `<Default Extension="${ext}" ContentType="image/${ext}"/>` : ''}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>${bgc ? '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>' : ''}</Types>` },
@@ -1958,7 +1994,62 @@ function paqueteDOCX(fs) {
 function aWord(f) { try { bajar(paqueteDOCX([f]), nombreArch(f) + '.docx') } catch (e) { console.error(e); alert('No se pudo generar el documento de Word: ' + (e && e.message || e)) } }
 function aWordTodos() { try { bajar(paqueteDOCX(S.forms), 'Talento_Humano_Todos_los_formatos_y_modelos.docx') } catch (e) { console.error(e); alert('No se pudo generar el documento de Word: ' + (e && e.message || e)) } }
 
-        const dtools = (f, n) => `<div class="dtools noprint">${btn('✨ Ejemplo', () => { cur = n; cargarEjemplo() }, 'ex')}${f.exBak ? btn('↩ Deshacer ejemplo', () => { cur = n; deshacerEjemplo() }, '') : ''}${btn('📊 Exportar a Excel', () => aXLSX(S.forms[n]), '')}${btn('📝 Exportar a Word', () => aWord(S.forms[n]), '')}</div>`;
+        /* ===== Vista previa de impresión / exportación y orientación horizontal ===== */
+        let PVN = null, PVZ = 'fit';
+        const PGMM = { p: [215.9, 279.4], l: [279.4, 215.9] }, mm2px = v => v * 96 / 25.4;
+        function setOrient(n, land, all) {
+            (all ? S.forms : [S.forms[n]]).forEach(f => { if (land) f.orient = 'landscape'; else delete f.orient });
+            save(); render(); if (PVN !== null) pvOpen(PVN)
+        }
+        function pvClose() { const e = $('pv'); if (e) e.remove(); PVN = null }
+        function pvOpen(n) {
+            const f = S.forms[n], land = f.orient == 'landscape', [pw, ph] = land ? PGMM.l : PGMM.p, m = mg(), keepEdit = edit, keepCur = cur;
+            edit = false; cur = n; render();
+            const sh = document.querySelector('#main .sheet.on'), cl = sh.cloneNode(true);
+            edit = keepEdit; cur = keepCur; render();
+            cl.querySelectorAll('.noprint,.dtools,.add').forEach(e => e.remove());
+            cl.classList.add('on');
+            const css = [...document.querySelectorAll('style')].map(e => e.textContent).join('\n').replace(/@media\s+print/g, '@media all'),
+                tv = thv(), bg = tv.sheetBg || '#ffffff', ifw = Math.round(mm2px(pw)) + 40;
+            const doc = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>${css}</style><style>html body.pvb{background:#cfd6e2 !important;padding:20px !important;width:auto !important}#paper{position:relative;width:${pw}mm;margin:0 auto;padding:${m.t}mm ${m.r}mm ${m.b}mm ${m.l}mm;background:${bg};box-shadow:0 2px 10px #0006;box-sizing:border-box}.pvg{position:absolute;left:0;right:0;border-top:1px dashed #e11d48;font:10px sans-serif;color:#e11d48;text-align:right;padding-right:6px}</style></head><body class="pvb"><div id="paper"><div class="app"><main>${cl.outerHTML}</main></div></div></body></html>`;
+            pvClose(); PVN = n;
+            const ov = document.createElement('div'); ov.id = 'pv'; ov.className = 'pv noprint';
+            ov.innerHTML = `<div class="pv-bar"><b>👁 Vista previa · ${esc(codigoDe(f))} ${esc(f.short)}</b>
+ <button data-pv="o:p" class="${land ? '' : 'on'}">↕ Vertical</button><button data-pv="o:l" class="${land ? 'on' : ''}">↔ Horizontal</button><button data-pv="o:all">Aplicar a todos</button>
+ <button data-pv="z:-">−</button><span id="pvz"></span><button data-pv="z:+">+</button><button data-pv="z:fit">Ajustar</button>
+ <button data-pv="print" class="go">🖨 Imprimir</button><button data-pv="x">✕ Cerrar</button></div>
+ <div class="pv-body" id="pvb"><iframe id="pvf" style="width:${ifw}px;height:600px"></iframe><div class="pv-note" id="pvn"></div></div>`;
+            document.body.appendChild(ov);
+            const ifr = $('pvf');
+            ifr.onload = () => {
+                const d = ifr.contentDocument; if (!d) return;
+                d.querySelectorAll('textarea').forEach(t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px' });
+                const pap = d.getElementById('paper'), pc = mm2px(ph - m.t - m.b), hc = pap.offsetHeight - mm2px(m.t + m.b), np = Math.max(1, Math.ceil((hc - 2) / pc));
+                for (let k = 1; k < np; k++) { const g = d.createElement('div'); g.className = 'pvg'; g.style.top = (mm2px(m.t) + k * pc) + 'px'; g.textContent = 'Fin de la página ' + k + ' (aprox.)'; pap.appendChild(g) }
+                ifr.style.height = (d.documentElement.scrollHeight + 4) + 'px';
+                $('pvn').textContent = `Hoja carta ${land ? 'horizontal' : 'vertical'} · márgenes ${m.t}/${m.r}/${m.b}/${m.l} mm · ${np} página(s) aproximadas. Las líneas rojas son referencia; el corte real lo define el navegador al imprimir. Word y Excel usan la misma orientación.`;
+                pvZoom()
+            };
+            ifr.srcdoc = doc
+        }
+        function pvZoom(d) {
+            const ifr = $('pvf'), b = $('pvb'); if (!ifr || !b) return;
+            const w = parseFloat(ifr.style.width), fit = Math.min(1, (b.clientWidth - 32) / w);
+            if (d == 'fit') PVZ = 'fit'; else if (d) PVZ = Math.min(2, Math.max(.3, Math.round(((PVZ == 'fit' ? fit : PVZ) + d) * 10) / 10));
+            const z = PVZ == 'fit' ? fit : PVZ; ifr.style.zoom = z; $('pvz').textContent = Math.round(z * 100) + '%'
+        }
+        document.addEventListener('click', e => {
+            const t = e.target.closest && e.target.closest('[data-pv]'); if (!t || PVN === null) return;
+            const a = t.dataset.pv, n = PVN;
+            if (a == 'x') pvClose();
+            else if (a == 'o:p') setOrient(n, false); else if (a == 'o:l') setOrient(n, true);
+            else if (a == 'o:all') { if (confirm('¿Aplicar esta orientación a todos los formatos y modelos?')) setOrient(n, S.forms[n].orient == 'landscape', true) }
+            else if (a == 'z:-') pvZoom(-.1); else if (a == 'z:+') pvZoom(.1); else if (a == 'z:fit') pvZoom('fit');
+            else if (a == 'print') { pvClose(); cur = n; render(); setTimeout(() => print(), 60) }
+        });
+        document.addEventListener('keydown', e => { if (e.key == 'Escape' && PVN !== null) pvClose() });
+        addEventListener('resize', () => { if (PVN !== null) pvZoom() });
+        const dtools = (f, n) => `<div class="dtools noprint">${btn('✨ Ejemplo', () => { cur = n; cargarEjemplo() }, 'ex')}${f.exBak ? btn('↩ Deshacer ejemplo', () => { cur = n; deshacerEjemplo() }, '') : ''}${btn('👁 Vista previa', () => pvOpen(n), 'ex')}${btn(f.orient == 'landscape' ? '↕ Vista vertical' : '↔ Vista horizontal', () => setOrient(n, f.orient != 'landscape'), '')}${btn('📊 Exportar a Excel', () => aXLSX(S.forms[n]), '')}${btn('📝 Exportar a Word', () => aWord(S.forms[n]), '')}</div>`;
         function render() {
             R = []; A = []; CL = []; const sh = S.shared;
             $('side').innerHTML = `<h1>📋 Talento Humano<br><span style="font-weight:400;font-size:12px;color:#8fa3d9">${S.forms.filter(f => !f.code.startsWith('TH-MD')).length} formatos y ${S.forms.filter(f => f.code.startsWith('TH-MD')).length} modelos interactivos</span></h1>
@@ -1971,7 +2062,7 @@ function aWordTodos() { try { bajar(paqueteDOCX(S.forms), 'Talento_Humano_Todos_
  ${btn('Imprimir todo', () => { document.body.classList.add('pall'); print() }, 'btn')}${btn('📊 Exportar todo a Excel', aXLSXTodos, 'btn')}${btn('📝 Exportar todo a Word', aWordTodos, 'btn')}${btn('Limpiar formato', clr, 'btn')}${btn('Exportar', exp, 'btn')}${btn('Importar', () => $('imp').click(), 'btn')}${btn('Restablecer', () => { if (confirm('Se borrarán todos los cambios y datos.')) { S = init(); save(); render() } }, 'btn')}</div>
  ${edit ? '<p style="font-size:12px;color:#f5b82e">Modo personalizar: renombre títulos y etiquetas, cambie opciones, agregue o quite campos y filas.</p>' + mgPanel() + modelPanel() : ''}
  ${colorOpen ? themePanel() : ''}`;
-            $('main').innerHTML = S.forms.map((f, n) => { f.pag = f.pag || '1 de 1'; const isMD = f.code && f.code.startsWith('TH-MD'); const mm = M(), hdr = (isMD && !(mm && mm.incluirModelos)) ? `<header class="sh sh-md">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2><p>${ed(f, 'sub')}</p></div></header>` : `<header class="sh">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2><p>${ed(f, 'sub')}</p></div>${infoHTML(f)}</header>`; return `<section class="sheet${n == cur ? ' on' : ''}">${dtools(f, n)}${hdr}${f.secs.map((s, i) => addTit(f, i) + sec(s, i, f)).join('')}${addTit(f, f.secs.length)}${ccBlock(f, 'antes')}${renderSigs(f.sig)}${ccBlock(f, 'despues')}</section>` }).join('');
+            $('main').innerHTML = S.forms.map((f, n) => { f.pag = f.pag || '1 de 1'; const isMD = f.code && f.code.startsWith('TH-MD'); const mm = M(), hdr = (isMD && !(mm && mm.incluirModelos)) ? `<header class="sh sh-md">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2></div></header>` : `<header class="sh">${renderLogo()}<div class="tt"><div class="lg-name">${ed(S, 'empresa')}</div><h2>${ed(f, 'title')}</h2></div>${infoHTML(f)}</header>`; return `<section class="sheet${n == cur ? ' on' : ''}${f.orient == 'landscape' ? ' land' : ''}">${dtools(f, n)}${hdr}${f.secs.map((s, i) => addTit(f, i) + sec(s, i, f)).join('')}${addTit(f, f.secs.length)}${ccBlock(f, 'antes')}${renderSigs(f.sig)}${ccBlock(f, 'despues')}</section>` }).join('');
             calc(); flt(); fit(); applyMargins(); applyModelStyle(); applyTheme()
         }
         function exp() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' })); a.download = 'formatos_talento_humano.json'; a.click() }
